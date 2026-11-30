@@ -11,37 +11,50 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from evidence_timeline import build_timeline
-from video_analysis_plugin import MARKETPLACE, PLUGIN_ENV, PLUGIN_ID, skill_directory
+from video_analysis_plugin import PLUGIN_ENV, VENDORED_SKILL, skill_directory
 
 
-class InstalledPluginTests(unittest.TestCase):
+class VendoredSkillTests(unittest.TestCase):
     def setUp(self):
         skill_directory.cache_clear()
         self.addCleanup(skill_directory.cache_clear)
 
-    def test_disabled_plugin_cannot_be_used_from_the_cache(self):
-        entry = {"pluginId": PLUGIN_ID, "installed": True, "enabled": False, "version": "1"}
-        with patch.dict(os.environ, {PLUGIN_ENV: ""}), patch("video_analysis_plugin.subprocess.run") as cli:
-            cli.return_value.stdout = json.dumps({"installed": [entry]})
-            with self.assertRaisesRegex(RuntimeError, "disabled"):
-                skill_directory()
+    def test_default_uses_vendored_skill_inside_repo(self):
+        with patch.dict(os.environ, {PLUGIN_ENV: ""}):
+            self.assertEqual(skill_directory(), VENDORED_SKILL.resolve())
 
-    def test_uses_registered_version_and_can_resolve_other_host_without_codex(self):
+    def test_override_accepts_plugin_root_or_skill_directory(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory).resolve() / "plugins/cache" / MARKETPLACE / "video-analysis/1"
+            root = Path(directory).resolve() / "video-analysis"
+            skill = root / "skills/video-analysis"
+            (skill / "scripts").mkdir(parents=True)
+            (skill / "references").mkdir(parents=True)
+            (skill / "SKILL.md").touch()
+            (skill / "scripts/video_evidence.py").touch()
+            (skill / "references/analysis.json").touch()
+            (root / "plugin.json").write_text(json.dumps({"name": "video-analysis"}))
+            with patch.dict(os.environ, {PLUGIN_ENV: str(root)}):
+                self.assertEqual(skill_directory(), skill)
+            skill_directory.cache_clear()
+            with patch.dict(os.environ, {PLUGIN_ENV: str(skill)}):
+                self.assertEqual(skill_directory(), skill)
+
+    def test_override_rejects_incomplete_or_wrong_plugin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve() / "broken"
             skill = root / "skills/video-analysis"
             (skill / "scripts").mkdir(parents=True)
             (skill / "SKILL.md").touch()
             (skill / "scripts/video_evidence.py").touch()
             (root / "plugin.json").write_text(json.dumps({"name": "video-analysis"}))
-            entry = {"pluginId": PLUGIN_ID, "installed": True, "enabled": True, "version": "1"}
-            with patch.dict(os.environ, {PLUGIN_ENV: "", "CODEX_HOME": directory}), patch("video_analysis_plugin.subprocess.run") as cli:
-                cli.return_value.stdout = json.dumps({"installed": [entry]})
-                self.assertEqual(skill_directory(), skill)
+            with patch.dict(os.environ, {PLUGIN_ENV: str(root)}):
+                with self.assertRaisesRegex(RuntimeError, "references/analysis.json"):
+                    skill_directory()
             skill_directory.cache_clear()
-            with patch.dict(os.environ, {PLUGIN_ENV: str(root)}), patch("video_analysis_plugin.subprocess.run") as cli:
-                self.assertEqual(skill_directory(), skill)
-                cli.assert_not_called()
+            (root / "plugin.json").write_text(json.dumps({"name": "other-plugin"}))
+            with patch.dict(os.environ, {PLUGIN_ENV: str(root)}):
+                with self.assertRaisesRegex(RuntimeError, "No video-analysis plugin"):
+                    skill_directory()
 
 
 class GeneralVideoAnalysisTests(unittest.TestCase):

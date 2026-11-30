@@ -9,7 +9,7 @@ Collect captions, audio transcription, and on-screen text as three separate
 evidence tracks, review the primary transcript with an isolated agent, and
 align everything on one timeline. Raw source files are never modified.
 
-Use this adapter for Sunrei transcript corrections and registered-playlist collection. For a standalone video question, use the installed `video-analysis` plugin.
+Use this adapter for Sunrei transcript corrections and registered-playlist collection. For a standalone video question, use the vendored [video-analysis](../video-analysis/SKILL.md) skill.
 
 ## Prerequisites
 
@@ -24,8 +24,8 @@ Use this adapter for Sunrei transcript corrections and registered-playlist colle
 
 ## 1. Collect or reuse tracks
 
-Use the installed plugin's `SKILL.md` to select and interpret evidence.
-From the repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its directory.
+Use [video-analysis](../video-analysis/SKILL.md) to select and interpret evidence.
+From the repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its active directory.
 A scene question can start with chapters and captions; a full Sunrei ingest
 attempts captions, Whisper, and OCR for each selected video and records gaps.
 Use existing tracks for the same video and edit. When a scene remains ambiguous,

@@ -34,11 +34,11 @@ locations into the workspace's final `locations.json`.
    settles which videos to process.
    Reuse the user's selected scope; resolve an ambiguous selection before
    collecting evidence.
-2. Use the installed `video-analysis` plugin for the question “Which real
-   places does this video introduce, when, and what connects each place to the visit?”
-   Follow the installed skill's `SKILL.md`. From the Sunrei root,
-   `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its directory.
-   Reuse the selected video's raw tracks. For a full ingest,
+2. Use the vendored [video-analysis](../video-analysis/SKILL.md) skill for the
+   question “Which real places does this video introduce, when, and what connects
+   each place to the visit?” Follow its `SKILL.md` (from the Sunrei root,
+   `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints the active
+   directory). Reuse the selected video's raw tracks. For a full ingest,
    [youtube-extract-transcript](../youtube-extract-transcript/SKILL.md) handles
    missing tracks, transcript decisions, and the resumable timeline.
    Checkpoint: apply only accepted transcript corrections. Pending proposals

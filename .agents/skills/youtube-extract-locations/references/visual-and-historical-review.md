@@ -11,7 +11,7 @@ The YouTube renewal OCR helper samples the lower 30% of the image. The
 Instagram reel helper reads the full frame. Headless extraction receives text
 events and metadata. For an unresolved venue, branch, or action, give the
 image-capable reviewer the original media, source times and question.
-Use the installed `video-analysis` skill's frame inspection instructions
+Use the vendored [video-analysis](../../video-analysis/SKILL.md) skill's frame inspection instructions
 to inspect the scene and preserve the actual timestamp, including the offset
 of any excerpt. When a logo or a chain sign recurs, compare the entrance,
 menu, or address with adjacent frames before identifying the premises.

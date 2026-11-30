@@ -25,8 +25,9 @@ Whisper are not independent confirmations.
 
 Use the per-video `evidence_timeline.json` and metadata as the shared source.
 For an interactive location review, read or write `analysis/locations/analysis.json`
-under the run directory using `references/analysis.json` in the installed plugin skill.
-From the Sunrei root, `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its directory.
+under the run directory using [analysis.json](../../video-analysis/references/analysis.json)
+from the vendored `video-analysis` skill. From the Sunrei root,
+`python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its active directory.
 Check its `videoId` and `timelineFingerprint` against the timeline's `videoId`
 and `inputFingerprint`. After a new edit or transcript correction, recheck the
 affected times and citations against the current timeline before reuse.
