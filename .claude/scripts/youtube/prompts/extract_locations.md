@@ -228,6 +228,8 @@ Translated phrasing (left) rewritten (right):
 
 - 시부야에 위치한 노포 야키토리 전문점이다 (located in) → 시부야 뒷골목에 있는
   오래된 야키토리집이다.
+- 남산 자락에 자리한 한옥 호텔이다 (located/situated in) → 남산 자락에 있는
+  한옥 호텔이다. (`자리한`, `자리해`로 `위치한`을 돌려 쓰지 않는다.)
 - 다양한 메뉴를 제공한다 (offers a variety of) → 라멘 세 가지와 교자를 판다.
 - 시그니처 메뉴인 쓰쿠네는 풍부한 육즙을 자랑한다 (signature, boasts) → 대표
   메뉴인 쓰쿠네는 베어 물면 육즙이 흘러나온다.

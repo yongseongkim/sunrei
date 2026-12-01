@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from _common import workspace
-from structured_agent import providers, run_structured
+from structured_agent import provider_models, providers, run_structured
 
 SCHEMA_VERSION = 1
 SCHEMA_FILE = Path(__file__).with_name("transcript_review.schema.json")
@@ -103,6 +103,7 @@ def review_policy(model):
         "codeSha256": {path.name: sha256_file(path) for path in REVIEW_CODE_FILES},
         "model": model,
         "providers": providers(),
+        "providerModels": provider_models(model),
     }
 
 

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$name · YouTube 장소 검토</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #1d2824; font: 1rem/1.6 system-ui, sans-serif; background: #fafaf8; }
+    main { display: grid; grid-template-columns: minmax(15rem, 20rem) minmax(0, 52rem); gap: 2.5rem; max-width: 80rem; margin: auto; padding: 2rem; }
+    nav { max-height: calc(100vh - 4rem); overflow: auto; padding-right: 1rem; }
+    h1, h2, h3, p { margin: 0 0 .8rem; }
+    h1 { line-height: 1.25; }
+    h2 { font-size: 1.25rem; }
+    h3, header p, small { color: #52605a; font-size: .87rem; }
+    nav section { margin: 1.5rem 0; }
+    ul { padding: 0; margin: 0; list-style: none; }
+    a { color: #17684c; text-underline-offset: .2em; }
+    li a { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; padding: .4rem .55rem; text-decoration: none; border-radius: .3rem; }
+    li a:hover, li a:focus-visible { background: #e9efeb; }
+    li a[aria-current] { background: #dcebe2; font-weight: 700; }
+    small { white-space: nowrap; }
+    iframe { width: 100%; aspect-ratio: 16/9; min-height: 200px; border: 0; background: #18211c; }
+    .controls { display: flex; justify-content: space-between; gap: .5rem; margin: .45rem 0 1.2rem; }
+    .notice { border-left: 3px solid #b27728; padding-left: .8rem; }
+    @media (max-width: 720px) {
+      main { display: flex; flex-direction: column; gap: 1.25rem; padding: 1rem; }
+      article { order: -1; }
+      nav { max-height: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav aria-label="영상별 장소"><h2>검토할 장소</h2>$navigation</nav>
+    <article>
+      <header><p>$title</p><h1>$name</h1></header>
+      <iframe title="$name YouTube 장면" src="$embed" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      <div class="controls"><strong>$scene</strong><a href="$watch" target="_blank" rel="noopener">YouTube에서 열기 ↗</a></div>
+      $difference
+      <p>$description</p>
+      <p>$maps</p>
+    </article>
+  </main>
+</body>
+</html>

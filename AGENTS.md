@@ -108,7 +108,7 @@ nearby는 공개 카드 언급, source는 선택된 Source, 미리보기는 해�
 
 ## YouTube 수집
 
-공통 영상 분석은 `yongseongkim/agent-plugins`의 `video-analysis` 스킬을 `.agents/skills/video-analysis/`에 벤더링해 사용한다. 수집기는 이 저장소 안의 `video-analysis` 코드로 타임라인을 만들고, 장소 후보를 추출하는 에이전트에는 같은 버전의 분석 지침과 Sunrei의 장소 선정 기준을 전달한다. 갱신과 경로 오버라이드 방법은 [수집기 실행 문서](.claude/scripts/youtube/AUTOMATION.md#video-analysis-skill)에 있다.
+공통 영상 분석은 `yongseongkim/agent-plugins`의 `video-analysis` 스킬을 `.agents/skills/video-analysis/`에 벤더링해 사용한다. 수집기는 이 저장소 안의 `video-analysis` 코드(`mlx-whisper` 전사와 전체 프레임 macOS Vision OCR)로 음성과 화면 텍스트를 수집해 타임라인을 만들고, 장소 후보를 추출하는 에이전트에는 같은 버전의 분석 지침과 Sunrei의 장소 선정 기준을 전달한다. 갱신과 경로 오버라이드 방법은 [수집기 실행 문서](.claude/scripts/youtube/AUTOMATION.md#video-analysis-skill)에 있다.
 Sunrei는 같은 영상의 타임라인과 확인한 장면을 재사용하고, 방문 맥락·지점 식별·Google 장소 대조·승인을 담당한다. 영상 ID나 타임라인 지문이 바뀌면 기존 분석이 인용한 근거를 다시 확인한다.
 
 등록한 플레이리스트의 새 영상에서 장소 후보를 추출하고, 어드민 검토를 거쳐 SunreiSpot으로 만든다.
@@ -124,6 +124,8 @@ YouTube가 데이터센터 IP에서 오는 자막과 영상 다운로드를 막�
   기준선으로 등록한 기존 영상과, 음성·영상 다운로드가 멤버십 전용으로 거부된 영상은 `SKIPPED`이며 다시 처리하지 않는다.
 - 동기화 때 플레이리스트에서 빠진 영상은 `removed_at`만 기록하고 데이터와 spot은 지우지 않는다.
 - 장소 후보는 `PATCH /admin/youtube/extracted-places/{id}`로 승인될 때만 SunreiSpot이 되며, 반려한 후보도 남겨 둔다.
+- 검토한 장소를 내보낼 때 `locations[].name`에는 영상에서 확인한 공개 표시명을 사용한다. 한국어로 검토한 이름을 그대로 유지하고, Google 원문 이름은 `provenance.googlePlaceName`, 장소 식별자는 `googleMapsId`에 보관하며, 여러 플레이리스트에 동시 소속된 영상은 `playlists` 목록을 모두 유지한다.
+- 로컬 검토본은 장소별로 YouTube 플레이어를 열어 검토한 장면부터 재생한다. 시각 미상은 영상 전체로 연결하고, 저장된 후보 시각이 다르면 검토자에게 두 값을 보여 준다.
 - 장소 추출은 음식점·유명 관광지에 한정하지 않고 영상이 개별 장소로 소개하거나 의미 있게 방문한 실제 장소를 대상으로 한다.
 - 장소 추출은 근거 수집, 방문 맥락별 후보 작성, 상호·지점·지역 식별, Google 장소 대조 순서로 진행한다.
   상세 단계와 검색 전 확인 기준은 `.agents/skills/youtube-extract-locations/SKILL.md`를 따른다.

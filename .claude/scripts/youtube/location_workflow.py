@@ -16,7 +16,7 @@ from pathlib import Path
 from _common import http_json, load_google_api_key, video_metadata, workspace
 import geocode
 from stage_store import StageStore
-from structured_agent import run_structured
+from structured_agent import provider_models, run_structured
 
 HERE = Path(__file__).resolve().parent
 IDENTITY_SCHEMA = HERE / "location_identity.schema.json"
@@ -177,11 +177,23 @@ def validate_identity(candidate, evidence, result):
 def google_lookup(api_key, query):
     status, body = http_json("POST", geocode.PLACES,
                              headers={"X-Goog-Api-Key": api_key, "X-Goog-FieldMask": geocode.FIELDS},
-                             body={"textQuery": query, "languageCode": "ko"})
+                             body={"textQuery": query, "languageCode": "ko", "pageSize": 5})
     if status != 200:
         # Keep transport failures retriable rather than accepting a cached hold.
         raise RuntimeError(f"Places lookup failed (HTTP {status})")
     return body or {}
+
+
+def select_provider_result(results, target_name):
+    """Pick an exact-name venue from multi-result Places responses, skipping transit/premise noise."""
+    target = fold(target_name)
+    venues = [item for item in results if not geocode.is_non_venue_place(item)]
+    for pool in (venues, results):
+        for item in pool:
+            display = (item.get("displayName") or {}).get("text") or ""
+            if fold(display) == target:
+                return item
+    return venues[0] if venues else results[0]
 
 
 def match_identity(identity, api_key, lookup=google_lookup):
@@ -198,7 +210,7 @@ def match_identity(identity, api_key, lookup=google_lookup):
     results = raw.get("places") or []
     if not results:
         return {**base, "reason": "no Places result; research required"}
-    provider = results[0]
+    provider = select_provider_result(results, identity["name"])
     name = (provider.get("displayName") or {}).get("text") or ""
     coords = provider.get("location") or {}
     # Full name equality is deliberately conservative. A branch added by the
@@ -237,7 +249,10 @@ def run_workflow(run_dir, candidates, api_key, metadata=None, timeline=None, com
     comments = comments if comments is not None else (read("creator_comments.json")
         if (run_dir / "creator_comments.json").is_file() else {})
     store = StageStore(run_dir, metadata.get("videoId") or metadata["id"])
-    agent_config = {"providers": os.environ.get("STRUCTURED_AGENTS", "codex,claude")}
+    agent_config = {
+        "providers": os.environ.get("STRUCTURED_AGENTS", "codex,claude"),
+        "providerModels": provider_models(),
+    }
     ledger = store.run("01-evidence", {"metadata": metadata, "timeline": timeline, "comments": comments},
                        [Path(__file__)], lambda: evidence_ledger(metadata, timeline, comments))
     scoped = store.run("02-candidates", {"candidates": candidates, "evidence": ledger},
