@@ -304,6 +304,51 @@ def build_timeline(run_dir, video_id):
     }
 
 
+def _infer_ocr_gap(events):
+    times = sorted({float(event["startSeconds"]) for event in events if event.get("source") == "ocr"})
+    gaps = sorted(b - a for a, b in zip(times, times[1:]) if b > a)
+    if not gaps:
+        return 2.5
+    median_gap = gaps[len(gaps) // 2]
+    return min(5.0, max(1.5, median_gap * 1.5))
+
+
+def compact_ocr_events(events, max_gap_seconds=None):
+    """Fold consecutive identical OCR lines across adjacent frames without mutating input events.
+
+    Non-OCR events (transcript, whisper) are preserved verbatim. Repeated watermarks and static
+    on-screen captions merge into a single [startSeconds, endSeconds] span as long as consecutive
+    sightings stay within max_gap_seconds.
+    """
+    threshold = _infer_ocr_gap(events) if max_gap_seconds is None else float(max_gap_seconds)
+    compacted = []
+    active = {}
+
+    for event in events:
+        if event.get("source") != "ocr":
+            compacted.append(dict(event))
+            continue
+        text = str(event.get("text") or "").strip()
+        start = float(event.get("startSeconds") or 0)
+        end = float(event.get("endSeconds") if event.get("endSeconds") is not None else start)
+        previous = active.get(text)
+        if previous is not None and start - previous["endSeconds"] <= threshold + 1e-9:
+            if end > previous["endSeconds"]:
+                previous["endSeconds"] = round(end, 3)
+            confidence = event.get("confidence")
+            if confidence is not None and (
+                previous.get("confidence") is None or confidence > previous["confidence"]
+            ):
+                previous["confidence"] = confidence
+            continue
+        merged = dict(event)
+        merged["startSeconds"] = round(start, 3)
+        merged["endSeconds"] = round(max(start, end), 3)
+        active[text] = merged
+        compacted.append(merged)
+    return compacted
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("run_dir", type=Path)

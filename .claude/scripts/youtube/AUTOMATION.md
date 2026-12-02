@@ -14,7 +14,7 @@ reaches it. `SUNREI_API_URL` selects the server; it defaults to production
 
 The collector and the interactive Sunrei skills use the vendored `video-analysis`
 skill at `.agents/skills/video-analysis/` (from `yongseongkim/agent-plugins`,
-currently v1.0.1; `.claude/skills` symlinks to `.agents/skills`). No external
+currently v1.0.2; `.claude/skills` symlinks to `.agents/skills`). No external
 plugin installation is required to run the collector or tests.
 
 From the Sunrei repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py`
@@ -29,10 +29,17 @@ then run `python3 -m unittest discover -s .claude/scripts/youtube/tests` before 
 
 ## Workflow
 
-The vendored `video-analysis` skill builds the timeline. Each headless extraction
-window receives its `SKILL.md` instructions together with Sunrei's candidate schema
-and place-selection rules. The interactive reviewer uses the same skill to
-inspect frames when the evidence leaves a visual question open.
+The vendored `video-analysis` skill collects speech and full-frame OCR tracks
+(`transcribe.py` with `mlx-whisper` + `ocr.swift` with Apple Vision on a single
+`yt-dlp` download, cleaning up temporary media afterward; set
+`evidence.backend: "legacy"` to fall back to `openai-whisper` and `easyocr`) and
+builds the timeline. Captions are fetched independently so subtitle HTTP 429
+errors never abort media download. Each headless extraction window receives the
+vendored `SKILL.md` instructions, Sunrei's candidate schema and place-selection
+rules, and OCR-compacted window events (`compact_ocr_events`) so repeated
+watermarks and static captions do not bloat long-video prompts. The interactive
+reviewer uses the same skill to inspect frames when the evidence leaves a visual
+question open.
 Existing Sunrei review files take precedence over portable inputs
 (`captions.vtt`, `asr.json`, `ocr.jsonl`). The scheduled collector still uses
 its per-track retries, transcript decisions and stage store. Interactive review
@@ -70,8 +77,10 @@ describes how to check the analysis fingerprint and original evidence.
    run retries it.
 
 Codex (Python SDK) runs the agents first; when it fails, for example on a usage
-limit, Claude Code (`claude -p`) runs the same prompt and schema.
-`STRUCTURED_AGENTS` changes the order.
+limit or unsupported model, Claude Code (`claude -p`) runs the same prompt and
+schema. `STRUCTURED_AGENTS` changes the order, and `CODEX_MODEL`, `CLAUDE_MODEL`,
+`STRUCTURED_AGENT_MODEL`, or `defaults.extractionModel` in
+`.claude/config/youtube-renewal.json` overrides the model explicitly.
 
 Intermediate files are cached under `$SUNREI_YOUTUBE_AUTOMATION_ROOT/runs/{videoId}`.
 `stage-store/manifest.json` points to immutable attempts, with input, policy,
@@ -182,10 +191,29 @@ A ready identity requires exact source-backed name, area and premises fields.
 The matcher keeps the raw provider response and identity revision. A differing
 provider name or unresolved branch/address is held without an attached place.
 These text-only agents cannot browse or resolve historical moves; research
-held cases on the web before approving. Stage 05 independent/final review
-remains manual/admin-owned; automated stages 01–04 never approve a spot.
+held cases on the web before approving. Places lookups request up to 5
+candidates with `types` and `businessStatus` so transit stops and bare building
+premises do not shadow the target venue, and `geocode.py` supports `--map-url`
+to cross-check creator Google Maps short-link CIDs. Stage 05 independent/final
+review remains manual/admin-owned; automated stages 01–04 never approve a spot.
 See "Reviewing Candidates" in
 `.agents/skills/youtube-to-sunrei/references/playlist-renewal.md`.
+
+To replay a candidate before approval, run
+`python3 .claude/scripts/youtube/preview_review.py <workspace>` and open the
+printed loopback URL. Choose a place to load its video at the reviewed scene.
+The page shows the stored candidate time when it differs, lists all target
+playlists when a video belongs to multiple playlists, and provides a YouTube
+link for videos that restrict embedding. Closing the process stops the preview.
+
+For a completed local renewal review with `review-data.json`, run
+`python3 .claude/scripts/youtube/export_reviewed_locations.py <workspace>` to
+regenerate its `locations.json`. Each verified row carries its reviewed public
+name, the Google label in `provenance.googlePlaceName`, and the same Google place
+ID; each video keeps its full `playlists` list so videos belonging to multiple
+playlists keep every target Sunrei, and non-verified rows stay under
+`heldLocations`. Pass the reviewed name as `place.name` when approving a new
+Place. An existing shared Place keeps its canonical name.
 
 Comments default to at most 20 thread pages and 20 pages per reply thread;
 partial/failed coverage is explicit and retried rather than cached complete.

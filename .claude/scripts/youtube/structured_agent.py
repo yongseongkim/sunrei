@@ -30,15 +30,39 @@ def providers():
     return names
 
 
+MODEL_ENV_VARS = {
+    "codex": "CODEX_MODEL",
+    "claude": "CLAUDE_MODEL",
+}
+
+
+def provider_model(name, explicit_model=None, is_first=True):
+    if explicit_model and is_first:
+        return explicit_model
+    specific = os.environ.get(MODEL_ENV_VARS.get(name, ""), "").strip()
+    if specific:
+        return specific
+    shared = os.environ.get("STRUCTURED_AGENT_MODEL", "").strip()
+    return shared if (shared and is_first) else None
+
+
+def provider_models(explicit_model=None):
+    return {
+        name: provider_model(name, explicit_model=explicit_model, is_first=index == 0)
+        for index, name in enumerate(providers())
+    }
+
+
 def run_structured(prompt, schema_file, model=None, timeout=900, temp_prefix="sunrei-agent-"):
     """Return the first provider's JSON object; ``model`` applies to the first provider only."""
     errors = []
     for index, name in enumerate(providers()):
+        chosen_model = provider_model(name, explicit_model=model, is_first=index == 0)
         try:
             value = PROVIDERS[name](
                 prompt,
                 schema_file,
-                model=model if index == 0 else None,
+                model=chosen_model,
                 timeout=timeout,
                 temp_prefix=temp_prefix,
             )
