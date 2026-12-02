@@ -139,8 +139,9 @@ with post IDs and Instagram evidence:
 
 For a reel scene that needs a closer look, pass the downloaded local MP4 from
 [instagram-download-reels](../instagram-download-reels/SKILL.md), its shortcode
-as the stable video ID, and the missing fact to the installed `video-analysis` plugin.
-Use the plugin's frame inspection workflow for that question.
+as the stable video ID, and the missing fact to the vendored
+[video-analysis](../video-analysis/SKILL.md) skill.
+Use its frame inspection workflow for that question.
 Compare the timed observation with the post caption and location tag. Keep
 the post permalink as the spot source and record frame times in review notes.
 

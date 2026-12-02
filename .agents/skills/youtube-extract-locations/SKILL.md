@@ -79,7 +79,7 @@ evidenced place name and enough region/site information to distinguish the
 intended destination. A creator's direct map link may be resolved as source
 evidence; it is not permission to ignore a conflict.
 
-Use the installed `video-analysis` plugin when the answer depends on the
+Use the vendored [video-analysis](../video-analysis/SKILL.md) skill when the answer depends on the
 image. Pass the video ID, candidate time or interval, and the exact missing fact
 (e.g. “Does the creator enter this shop?”). Follow the
 [analysis handoff](references/source-evidence.md#reuse-a-video-analysis)

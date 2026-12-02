@@ -5,5 +5,5 @@ description: Compatibility entry point for requests that explicitly use the prev
 
 # Video analysis
 
-Use the installed `video-analysis` plugin's skill with the caller's question and working directory. Resolve `SKILL` to that plugin's `skills/video-analysis` directory for its helpers and references. In Sunrei, the [plugin locator](../../../.claude/scripts/youtube/video_analysis_plugin.py) prints this path.
+Use the vendored [video-analysis](../video-analysis/SKILL.md) skill with the caller's question and working directory. Resolve `SKILL` to `.agents/skills/video-analysis` (or the directory printed by the [skill locator](../../../.claude/scripts/youtube/video_analysis_plugin.py)) for its helpers and references.
 For a Sunrei ingest, follow [youtube-to-sunrei](../youtube-to-sunrei/SKILL.md).

@@ -10,28 +10,28 @@ Because all state lives behind the API, the command runs on any machine that
 reaches it. `SUNREI_API_URL` selects the server; it defaults to production
 (`https://sunrei-api.yongseongkimm.com`).
 
-## Video analysis plugin
+## Video analysis skill
 
-The collector and the interactive Sunrei skills use the installed
-`video-analysis@yongseong-plugins` plugin. On a new Codex machine, run once:
+The collector and the interactive Sunrei skills use the vendored `video-analysis`
+skill at `.agents/skills/video-analysis/` (from `yongseongkim/agent-plugins`,
+currently v1.0.1; `.claude/skills` symlinks to `.agents/skills`). No external
+plugin installation is required to run the collector or tests.
 
-```sh
-codex plugin marketplace add yongseongkim/agent-plugins
-codex plugin add video-analysis@yongseong-plugins
-```
+From the Sunrei repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py`
+prints the active skill directory. To test an unreleased local checkout or plugin
+without replacing the vendored copy, set `SUNREI_VIDEO_ANALYSIS_PLUGIN` to either
+a plugin root containing `plugin.json` or a `video-analysis` skill directory.
 
-From the Sunrei repository root, print the active skill directory with
-`python3 .claude/scripts/youtube/video_analysis_plugin.py`. Agents can open
-its `SKILL.md` and run its helpers from there. With another plugin host or in CI,
-set `SUNREI_VIDEO_ANALYSIS_PLUGIN` to the installed plugin directory containing
-`plugin.json`. Analysis requires an available plugin. The collector prints
-setup instructions when it cannot locate one.
+Do not edit `.agents/skills/video-analysis/` directly. To upgrade it from a local
+`agent-plugins` checkout, replace the folder with `plugins/video-analysis/skills/video-analysis/`
+(or remove the old folder and run `python3 /path/to/agent-plugins/install.py --project . --agent codex`),
+then run `python3 -m unittest discover -s .claude/scripts/youtube/tests` before committing.
 
 ## Workflow
 
-The plugin builds the timeline. Each headless extraction window receives the
-installed skill's instructions together with Sunrei's candidate schema and
-place-selection rules. The interactive reviewer uses the same plugin to
+The vendored `video-analysis` skill builds the timeline. Each headless extraction
+window receives its `SKILL.md` instructions together with Sunrei's candidate schema
+and place-selection rules. The interactive reviewer uses the same skill to
 inspect frames when the evidence leaves a visual question open.
 Existing Sunrei review files take precedence over portable inputs
 (`captions.vtt`, `asr.json`, `ocr.jsonl`). The scheduled collector still uses
