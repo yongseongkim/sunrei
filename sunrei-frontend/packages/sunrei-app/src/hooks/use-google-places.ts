@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { qk } from '@/lib/query-keys';
 import type { LatLng } from './use-map';
 
 export interface GooglePrediction {
@@ -10,7 +12,10 @@ export interface GooglePrediction {
 }
 
 function placesReady(): boolean {
-  return typeof window !== 'undefined' && !!(window as any).google?.maps?.places;
+  return (
+    typeof window !== 'undefined' &&
+    Boolean((window as unknown as { google?: { maps?: { places?: unknown } } }).google?.maps?.places)
+  );
 }
 
 /** Sunrei에 없는 지역도 찾을 수 있도록 검색의 "지역 및 장소" 그룹에 Google Places 자동완성 결과를 섞는다. */
@@ -31,7 +36,7 @@ export function useGooglePlaceAutocomplete(query: string): GooglePrediction[] {
           placeId: r.place_id,
           primary: r.structured_formatting?.main_text ?? r.description,
           secondary: r.structured_formatting?.secondary_text ?? '',
-        }))
+        })),
       );
     });
     return () => {
@@ -73,18 +78,9 @@ export interface GooglePlaceInfo {
   photos: string[];
 }
 
-/**
- * 장소 상세의 "Google 정보" 카드에 쓸 평점, 리뷰 수, 가격대, 영업 여부, 사진을 google_maps_id로 가져온다.
- * Sunrei는 이 정보를 저장하지 않으므로 브라우저에서 직접 조회한다.
- * 이 필드로 getDetails를 호출하면 Places API 요금이 나간다.
- */
-export function useGooglePlaceDetails(placeId?: string | null): GooglePlaceInfo | null {
-  const [info, setInfo] = useState<GooglePlaceInfo | null>(null);
-
-  useEffect(() => {
-    setInfo(null);
-    if (!placeId || !placesReady()) return;
-    let cancelled = false;
+function fetchGooglePlaceDetails(placeId: string): Promise<GooglePlaceInfo | null> {
+  if (!placesReady()) return Promise.resolve(null);
+  return new Promise((resolve) => {
     // PlacesService는 지도나 DOM 노드를 요구하지만 문서에 붙이지 않은 div로도 동작한다.
     const service = new google.maps.places.PlacesService(document.createElement('div'));
     service.getDetails(
@@ -93,9 +89,8 @@ export function useGooglePlaceDetails(placeId?: string | null): GooglePlaceInfo 
         fields: ['rating', 'user_ratings_total', 'price_level', 'opening_hours', 'utc_offset_minutes', 'photos'],
       },
       (res, status) => {
-        if (cancelled) return;
         if (status !== google.maps.places.PlacesServiceStatus.OK || !res) {
-          setInfo(null);
+          resolve(null);
           return;
         }
         let openNow: boolean | null = null;
@@ -104,21 +99,32 @@ export function useGooglePlaceDetails(placeId?: string | null): GooglePlaceInfo 
         } catch {
           openNow = null;
         }
-        setInfo({
+        resolve({
           rating: res.rating ?? undefined,
           reviews: res.user_ratings_total ?? undefined,
           priceLevel: res.price_level ?? undefined,
           openNow,
           photos: (res.photos ?? []).slice(0, 4).map((p) => p.getUrl({ maxWidth: 240, maxHeight: 160 })),
         });
-      }
+      },
     );
-    return () => {
-      cancelled = true;
-    };
-  }, [placeId]);
+  });
+}
 
-  return info;
+/**
+ * 장소 상세의 "Google 정보" 카드에 쓸 평점, 리뷰 수, 가격대, 영업 여부, 사진을 google_maps_id로 가져온다.
+ * Places Details는 유료 API이므로 TanStack Query 캐시에 보관해 재마운트 시 중복 과금을 막는다.
+ */
+export function useGooglePlaceDetails(placeId?: string | null): GooglePlaceInfo | null {
+  const { data } = useQuery({
+    queryKey: qk.googlePlaceDetails(placeId ?? ''),
+    queryFn: () => fetchGooglePlaceDetails(placeId!),
+    enabled: Boolean(placeId) && placesReady(),
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    retry: false,
+  });
+  return data ?? null;
 }
 
 export async function resolveGooglePlace(placeId: string): Promise<LatLng | null> {

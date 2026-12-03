@@ -1,5 +1,6 @@
 'use client';
 
+import { config } from '@/lib/config';
 import { Wrapper, Status } from '@googlemaps/react-wrapper';
 import React, { useEffect, useRef, useState } from 'react';
 
@@ -26,34 +27,48 @@ const MapComponent: React.FC<MapProps> = ({
   const ref = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map>();
   const markersRef = useRef<google.maps.marker.AdvancedMarkerElement[]>([]);
+  const onClickRef = useRef(onClick);
+  const onLoadRef = useRef(onLoad);
 
   useEffect(() => {
-    if (ref.current && !map) {
-      const newMap = new google.maps.Map(ref.current, {
-        center,
-        zoom,
-        disableDefaultUI: false,
-        zoomControl: true,
-        mapTypeControl: true,
-        scaleControl: true,
-        streetViewControl: true,
-        rotateControl: false,
-        fullscreenControl: true,
-        // AdvancedMarkerElement는 map ID가 있는 지도에만 그려진다.
-        mapId: process.env.NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID || 'DEMO_MAP_ID',
-      });
+    onClickRef.current = onClick;
+  }, [onClick]);
 
-      setMap(newMap);
+  useEffect(() => {
+    onLoadRef.current = onLoad;
+  }, [onLoad]);
 
-      if (onLoad) {
-        onLoad(newMap);
-      }
+  useEffect(() => {
+    if (!ref.current || map) return;
 
-      if (onClick) {
-        newMap.addListener('click', onClick);
-      }
-    }
-  }, [ref, map, center, zoom, onClick, onLoad]);
+    const newMap = new google.maps.Map(ref.current, {
+      center,
+      zoom,
+      disableDefaultUI: false,
+      zoomControl: true,
+      mapTypeControl: true,
+      scaleControl: true,
+      streetViewControl: true,
+      rotateControl: false,
+      fullscreenControl: true,
+      // AdvancedMarkerElement는 map ID가 있는 지도에만 그려진다.
+      mapId: config.googleMaps.mapId,
+    });
+
+    setMap(newMap);
+    onLoadRef.current?.(newMap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!map) return;
+    const listener = map.addListener('click', (e: google.maps.MapMouseEvent) => {
+      onClickRef.current?.(e);
+    });
+    return () => {
+      google.maps.event.removeListener(listener);
+    };
+  }, [map]);
 
   useEffect(() => {
     if (!map) return;
@@ -103,12 +118,6 @@ export const GoogleMap: React.FC<GoogleMapProps> = ({
 }) => {
   const render = (status: Status) => {
     switch (status) {
-      case Status.LOADING:
-        return (
-          <div className="flex items-center justify-center h-full">
-            Loading map...
-          </div>
-        );
       case Status.FAILURE:
         return (
           <div className="flex items-center justify-center h-full text-red-500">
@@ -126,11 +135,7 @@ export const GoogleMap: React.FC<GoogleMapProps> = ({
     }
   };
 
-  return (
-    <Wrapper apiKey={apiKey} render={render} libraries={['places', 'marker']}>
-      <MapComponent {...mapProps} />
-    </Wrapper>
-  );
+  return <Wrapper apiKey={apiKey} render={render} libraries={['places', 'marker']} />;
 };
 
 export default GoogleMap;

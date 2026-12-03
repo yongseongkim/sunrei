@@ -34,7 +34,8 @@ interface NavigationEntry {
 }
 
 function historyEntry(state: unknown): NavigationEntry | null {
-  const entry = state?.[HISTORY_KEY] as NavigationEntry | undefined;
+  if (!state || typeof state !== 'object' || !(HISTORY_KEY in state)) return null;
+  const entry = (state as Record<string, unknown>)[HISTORY_KEY] as NavigationEntry | undefined;
   if (
     entry?.version !== 1 || typeof entry.session !== 'string' ||
     !Number.isInteger(entry.index) || entry.index < 0 ||
@@ -48,7 +49,7 @@ const ids = (value: string | null) => [...new Set((value ?? '').split(',').map((
 
 export function navigationFromUrl(url: URL, current: NavigationSnapshot): NavigationSnapshot {
   const sourceIds = ids(url.searchParams.get('sourceIds'));
-  const sunreiId = url.searchParams.get('sunrei');
+  const sunreiId = url.searchParams.get('sunrei')?.trim() || null;
   return {
     ...current,
     sourceIds,

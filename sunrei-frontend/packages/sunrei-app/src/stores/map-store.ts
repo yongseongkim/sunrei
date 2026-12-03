@@ -25,14 +25,11 @@ interface MapState {
   restoredScopeKey: string | null;
 
   setMap: (m: google.maps.Map | null) => void;
-  setCenter: (c: LatLng) => void;
   setZoom: (z: number) => void;
   setCommittedEmpty: (v: boolean) => void;
   onIdle: (b: Bounds, center: LatLng) => void;
   commitSearchArea: () => void;
   setSourceMode: (ids: string[]) => void;
-  addSource: (id: string) => void;
-  removeSource: (id: string) => void;
   clearSources: () => void;
   // commitOnIdle은 검색에서 위치를 고른 경우처럼 도착한 영역을 버튼 없이 바로 불러올 때 켠다.
   panTo: (c: LatLng, zoom?: number, commitOnIdle?: boolean) => void;
@@ -75,7 +72,6 @@ export const useMapStore = create<MapState>((set, get) => {
     restoredScopeKey: null,
 
     setMap: (m) => set({ map: m }),
-    setCenter: (c) => set({ mapCenter: c }),
     setZoom: (z) => set({ zoom: z }),
     setCommittedEmpty: (v) => set({ committedEmpty: v }),
 
@@ -128,28 +124,6 @@ export const useMapStore = create<MapState>((set, get) => {
       }));
     },
 
-    addSource: (id) =>
-      set((s) => {
-        const ids = s.selectedSourceIds.includes(id)
-          ? s.selectedSourceIds
-          : [...s.selectedSourceIds, id];
-        return {
-          mode: 'source',
-          selectedSourceIds: ids,
-          savedView: s.mode === 'nearby' && !s.savedView ? captureView() : s.savedView,
-        };
-      }),
-
-    removeSource: (id) => {
-      const ids = get().selectedSourceIds.filter((x) => x !== id);
-      if (ids.length) {
-        set({ selectedSourceIds: ids });
-      } else {
-        set({ mode: 'nearby', selectedSourceIds: [] });
-        restoreView();
-      }
-    },
-
     clearSources: () => {
       set({ mode: 'nearby', selectedSourceIds: [] });
       restoreView();
@@ -173,10 +147,9 @@ export const useMapStore = create<MapState>((set, get) => {
       const bounds = new google.maps.LatLngBounds();
       points.forEach((p) => bounds.extend(p));
       map.fitBounds(bounds, 64);
-      const onceIdle = google.maps.event.addListenerOnce(map, 'idle', () => {
+      google.maps.event.addListenerOnce(map, 'idle', () => {
         if ((map.getZoom() ?? 0) > maxZoom) map.setZoom(maxZoom);
       });
-      void onceIdle;
     },
   };
 });

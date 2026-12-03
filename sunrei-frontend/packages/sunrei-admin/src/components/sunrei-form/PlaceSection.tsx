@@ -35,7 +35,7 @@ export default function PlaceSection({ spotIndex, watch, setValue, onOpenMap, er
             size="sm"
             className="h-7 w-7 p-0 text-muted-foreground"
             aria-label="Remove place"
-            onClick={() => setValue(`spots.${spotIndex}.place`, null)}
+            onClick={() => setValue(`spots.${spotIndex}.place`, null, { shouldValidate: true })}
           >
             <X className="h-3.5 w-3.5" />
           </Button>

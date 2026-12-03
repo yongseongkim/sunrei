@@ -1,5 +1,6 @@
 'use client';
 
+import { getApiErrorMessage } from '@/lib/api-client';
 import { sourceSchema, SourceFormValue } from '@/lib/schemas';
 import { useCreateSource, useSource, useUpdateSource } from '@/lib/hooks/use-sources';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -68,14 +69,15 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
   const linksOut = type === 'YOUTUBE' || type === 'INSTAGRAM';
 
   const onSubmit = (data: SourceFormValue) => {
+    const isLinkOut = data.type === 'YOUTUBE' || data.type === 'INSTAGRAM';
     const payload: CreateSourceRequest = {
       type: data.type,
-      name: data.name,
-      nameEn: data.nameEn || null,
-      nameKo: data.nameKo || null,
-      synopsis: data.synopsis || null,
-      externalUrl: data.externalUrl || null,
-      posterImage: data.posterImage ?? null,
+      name: data.name.trim(),
+      nameEn: isLinkOut ? null : data.nameEn?.trim() || null,
+      nameKo: isLinkOut ? null : data.nameKo?.trim() || null,
+      synopsis: isLinkOut ? null : data.synopsis?.trim() || null,
+      externalUrl: data.externalUrl?.trim() || null,
+      posterImage: isLinkOut ? (source?.posterImage ?? null) : (data.posterImage ?? null),
     };
 
     if (mode === 'edit' && sourceId) {
@@ -91,10 +93,8 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
   };
 
   const error =
-    (createMutation.error as { response?: { data?: { error?: string } } })?.response?.data
-      ?.error ||
-    (updateMutation.error as { response?: { data?: { error?: string } } })?.response?.data
-      ?.error ||
+    getApiErrorMessage(createMutation.error) ||
+    getApiErrorMessage(updateMutation.error) ||
     null;
 
   if (isLoading) {

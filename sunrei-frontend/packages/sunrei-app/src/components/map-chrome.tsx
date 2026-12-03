@@ -1,40 +1,37 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslations } from 'next-intl';
 import { Minus, Plus, MapPin, LocateFixed } from 'lucide-react';
 import { useMarkerStore } from '@/stores/marker-store';
 import { useMapStore } from '@/stores/map-store';
 import { reverseGeocode } from '@/hooks/use-google-places';
+import { qk } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
-/** 지도를 옮길 때마다 Geocoding API를 부르지 않도록 지도 중심이 500ms 동안 그대로일 때만 조회하고, 결과는 좌표별로 캐시한다. */
+/** 지도를 옮길 때마다 Geocoding API를 부르지 않도록 지도 중심이 500ms 동안 그대로일 때만 조회하고, TanStack Query로 캐시한다. */
 function useAreaLabel(): string | null {
   const center = useMapStore((s) => s.mapCenter);
-  const [label, setLabel] = useState<string | null>(null);
-  const cache = useRef<Map<string, string | null>>(new Map());
+  const [debounced, setDebounced] = useState(center);
 
   useEffect(() => {
     if (!center) return;
-    const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)}`;
-    if (cache.current.has(key)) {
-      setLabel(cache.current.get(key)!);
-      return;
-    }
-    let cancelled = false;
-    const id = setTimeout(async () => {
-      const r = await reverseGeocode(center);
-      if (cancelled) return;
-      cache.current.set(key, r);
-      setLabel(r);
-    }, 500);
-    return () => {
-      cancelled = true;
-      clearTimeout(id);
-    };
-  }, [center?.lat, center?.lng]);
+    const id = setTimeout(() => setDebounced(center), 500);
+    return () => clearTimeout(id);
+  }, [center]);
 
-  return label;
+  const coordKey = debounced ? `${debounced.lat.toFixed(3)},${debounced.lng.toFixed(3)}` : '';
+  const { data } = useQuery({
+    queryKey: qk.areaLabel(coordKey),
+    queryFn: () => reverseGeocode(debounced!),
+    enabled: Boolean(debounced),
+    staleTime: Infinity,
+    gcTime: 30 * 60 * 1000,
+    retry: false,
+  });
+
+  return data ?? null;
 }
 
 export function AreaChip({ className }: { className?: string }) {

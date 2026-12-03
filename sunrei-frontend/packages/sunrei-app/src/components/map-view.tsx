@@ -181,7 +181,9 @@ function GoogleMapInner({
     const listener = map.addListener('idle', () => {
       const currentZoom = map.getZoom();
       if (currentZoom != null) useMapStore.getState().setZoom(currentZoom);
-      onIdle(toBounds(map.getBounds())!, map.getCenter()!.toJSON());
+      const bounds = toBounds(map.getBounds() ?? null);
+      const center = map.getCenter();
+      if (bounds && center) onIdle(bounds, center.toJSON());
     });
     return () => {
       listener.remove();

@@ -342,7 +342,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
   const tagLabel = useTagLabel();
   const mapCenter = useMapStore((s) => s.mapCenter);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
-  const { data, isLoading, isFetching, error, refetch } = usePlaceDetail(placeId, mapCenter);
+  const { data, isLoading, isFetching, error, refetch } = usePlaceDetail(placeId);
   const info = useGooglePlaceDetails(data?.place.googleMapsId ?? null);
 
   if (isLoading || !data) {

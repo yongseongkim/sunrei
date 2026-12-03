@@ -1,7 +1,7 @@
+import { config } from '@/lib/config';
 import axios from 'axios';
 import Cookies from 'js-cookie';
 
-const TOKEN_COOKIE = 'adminToken';
 const COOKIE_EXPIRES = 7; // 일 단위
 
 export interface User {
@@ -11,26 +11,30 @@ export interface User {
   role: string;
 }
 
+export class AdminForbiddenError extends Error {
+  constructor() {
+    super('Access denied. Admin only.');
+    this.name = 'AdminForbiddenError';
+  }
+}
+
 export const auth = {
   async loginWithGoogle(idToken: string): Promise<User> {
-    const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3030';
+    const response = await axios.post<{ token: string; user: User }>(
+      `${config.api.baseUrl}/api/auth/google`,
+      { idToken },
+    );
 
-    const response = await axios.post(`${API_BASE}/api/auth/google`, {
-      idToken,
-    });
-
-    const user: User = response.data.user;
+    const user = response.data.user;
 
     if (user.role.toUpperCase() !== 'ADMIN') {
       if (typeof window !== 'undefined') {
         window.location.href = '/forbidden';
       }
-      throw new Error('Access denied. Admin only.');
+      throw new AdminForbiddenError();
     }
 
-    const token = response.data.token;
-
-    Cookies.set(TOKEN_COOKIE, token, {
+    Cookies.set(config.auth.tokenCookie, response.data.token, {
       expires: COOKIE_EXPIRES,
       sameSite: 'Lax',
       path: '/',
@@ -40,13 +44,13 @@ export const auth = {
   },
 
   logout(): void {
-    Cookies.remove(TOKEN_COOKIE, { path: '/' });
+    Cookies.remove(config.auth.tokenCookie, { path: '/' });
     window.location.href = '/login';
   },
 
   getToken(): string | null {
     if (typeof window !== 'undefined') {
-      return Cookies.get(TOKEN_COOKIE) || null;
+      return Cookies.get(config.auth.tokenCookie) || null;
     }
     return null;
   },

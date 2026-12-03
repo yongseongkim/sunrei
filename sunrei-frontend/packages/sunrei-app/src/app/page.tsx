@@ -60,10 +60,7 @@ export default function AppShell() {
 
   const activeSpotId = useUiStore((state) => state.activeSpotId);
   const streetViewOpen = useUiStore((state) => state.streetViewOpen);
-  const { data: selectedDetail, error: detailError } = usePlaceDetail(
-    activePlaceId,
-    mapCenter,
-  );
+  const { data: selectedDetail, error: detailError } = usePlaceDetail(activePlaceId);
   const selectedSpot = selectedDetail?.spots.find(
     (spot) => spot.id === activeSpotId && spot.place.id === activePlaceId,
   );

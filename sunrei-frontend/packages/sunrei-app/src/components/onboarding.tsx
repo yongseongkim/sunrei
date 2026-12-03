@@ -8,8 +8,37 @@ import { useUiStore } from '@/stores/ui-store';
 import type { LatLng } from '@/hooks/use-map';
 
 const GEO_KEY = 'sunrei_geo';
+const DEEP_LINK_PARAMS = ['sourceIds', 'place', 'sunrei', 'search'] as const;
 
-function requestLocation(panTo: (c: LatLng, zoom?: number) => void, done: () => void) {
+function readGeoPref(): string | null {
+  try {
+    return localStorage.getItem(GEO_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeGeoPref(value: 'allow' | 'deny') {
+  try {
+    localStorage.setItem(GEO_KEY, value);
+  } catch {
+    // Private/restricted storage contexts may block localStorage writes.
+  }
+}
+
+function hasPreservedViewport(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  if (DEEP_LINK_PARAMS.some((k) => params.has(k))) return true;
+  const nav = (window.history.state as { sunreiNavigation?: { snapshot?: { map?: { center?: LatLng | null } } } } | null)
+    ?.sunreiNavigation;
+  return nav?.snapshot?.map?.center != null;
+}
+
+function requestLocation(
+  panTo: (c: LatLng, zoom?: number) => void,
+  done: () => void,
+  shouldPan: boolean,
+) {
   if (typeof navigator === 'undefined' || !navigator.geolocation) {
     useMapStore.setState({ initialSeed: SEOUL });
     done();
@@ -19,14 +48,18 @@ function requestLocation(panTo: (c: LatLng, zoom?: number) => void, done: () => 
     (pos) => {
       const c: LatLng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       useMapStore.setState({ initialSeed: c });
-      panTo(c, 13);
+      // Do not overwrite a deep-linked, source-mode, or history-restored viewport.
+      const mapState = useMapStore.getState();
+      if (shouldPan && mapState.mode === 'nearby' && !mapState.restoredScopeKey) {
+        panTo(c, 13);
+      }
       done();
     },
     () => {
       useMapStore.setState({ initialSeed: SEOUL });
       done();
     },
-    { maximumAge: 60_000, timeout: 8000 }
+    { maximumAge: 60_000, timeout: 8000 },
   );
 }
 
@@ -38,11 +71,11 @@ export function useOnboarding() {
   const panTo = useMapStore((s) => s.panTo);
   const setOnboarding = useUiStore((s) => s.setOnboarding);
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const pref = localStorage.getItem(GEO_KEY);
-    if (pref === 'allow') requestLocation(panTo, () => setOnboarding('done'));
+    const pref = readGeoPref();
+    const preserved = hasPreservedViewport();
+    if (pref === 'allow') requestLocation(panTo, () => setOnboarding('done'), !preserved);
     else if (pref === 'deny') useMapStore.setState({ initialSeed: SEOUL });
-    else setOnboarding('priming');
+    else if (!preserved) setOnboarding('priming');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 }
@@ -55,12 +88,12 @@ export function Onboarding() {
   if (onboarding === 'done') return null;
 
   const allow = () => {
-    localStorage.setItem(GEO_KEY, 'allow');
+    writeGeoPref('allow');
     setOnboarding('locating');
-    requestLocation(panTo, () => setOnboarding('done'));
+    requestLocation(panTo, () => setOnboarding('done'), true);
   };
   const deny = () => {
-    localStorage.setItem(GEO_KEY, 'deny');
+    writeGeoPref('deny');
     useMapStore.setState({ initialSeed: SEOUL });
     setOnboarding('done');
   };

@@ -65,10 +65,10 @@ export function useNearbySources(bounds: Bounds | null, center: LatLng | null) {
   });
 }
 
-export function usePlaceDetail(id: string | null, center?: LatLng | null) {
+export function usePlaceDetail(id: string | null) {
   return useQuery({
-    queryKey: qk.place(id ?? '', centerKey(center)),
-    queryFn: async () => (await apiClient.getPlace(id!, center?.lat, center?.lng)).data,
+    queryKey: qk.place(id ?? ''),
+    queryFn: async () => (await apiClient.getPlace(id!)).data,
     enabled: !!id,
   });
 }
@@ -81,10 +81,10 @@ export function useSunreiDetail(id: string | null) {
   });
 }
 
-export function useSourceDetail(id: string | null, center?: LatLng | null) {
+export function useSourceDetail(id: string | null) {
   return useQuery({
-    queryKey: qk.source(id ?? '', centerKey(center)),
-    queryFn: async () => (await apiClient.getSource(id!, center?.lat, center?.lng)).data,
+    queryKey: qk.source(id ?? ''),
+    queryFn: async () => (await apiClient.getSource(id!)).data,
     enabled: !!id,
   });
 }
