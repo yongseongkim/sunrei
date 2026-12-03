@@ -8,7 +8,6 @@ URL has both v= and list=, the playlist is used; pass --video to force the singl
 --videos selects which playlist entries to keep (1-based indices or first:N; default all).
 Writes .claude/workspace/youtube/{ID}/video_info.json in the schema the other skills expect.
 """
-import json
 import sys
 import urllib.parse
 

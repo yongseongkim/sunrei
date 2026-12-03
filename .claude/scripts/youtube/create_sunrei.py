@@ -67,21 +67,21 @@ def build_spots(locs, tag_ids):
     spots, skipped = [], 0
     for v in locs.get("videos", []):
         vtitle = (v.get("title") or "")[:128]
-        for l in v.get("locations", []):
-            if l.get("latitude") is None or l.get("longitude") is None or not l.get("googleMapsId"):
+        for loc in v.get("locations", []):
+            if loc.get("latitude") is None or loc.get("longitude") is None or not loc.get("googleMapsId"):
                 skipped += 1
                 continue
             spots.append({
                 "title": vtitle,
-                "context": (l.get("description") or "")[:2000],
+                "context": (loc.get("description") or "")[:2000],
                 "images": [],
-                "sourceLink": l.get("videoUrlWithTimestamp") or f"https://www.youtube.com/watch?v={v.get('videoId')}",
+                "sourceLink": loc.get("videoUrlWithTimestamp") or f"https://www.youtube.com/watch?v={v.get('videoId')}",
                 "tagIds": tag_ids,
                 "place": {
-                    "name": (l.get("name") or "")[:200],
-                    "address": (l.get("address") or "")[:300],
-                    "latitude": l["latitude"], "longitude": l["longitude"],
-                    "googleMapsId": l["googleMapsId"],
+                    "name": (loc.get("name") or "")[:200],
+                    "address": (loc.get("address") or "")[:300],
+                    "latitude": loc["latitude"], "longitude": loc["longitude"],
+                    "googleMapsId": loc["googleMapsId"],
                 },
             })
     return spots, skipped

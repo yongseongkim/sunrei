@@ -10,10 +10,8 @@
   "list": {
     "title": "지도 중심 기준 장소",
     "placesNear": "주변 장소 {count}곳",
-    "sortedByDistance": "거리순 정렬",
     "showList": "목록 보기",
     "empty": "이 근처에 장소가 없어요",
-    "inVideos": "영상 {count}개",
     "showPrevious": "이전 영역 표시 중",
     "searchNearby": "이 주변 검색",
     "finding": "장소를 찾는 중…",
@@ -35,9 +33,6 @@
     "channels": "채널 및 작품",
     "videos": "시리즈",
     "noResults": "결과 없음",
-    "addSource": "소스 추가",
-    "applied": "추가됨",
-    "tapToRemove": "필터링 중 · 탭하여 제거",
     "moveMap": "지도 이동",
     "open": "열기",
     "back": "검색으로"
@@ -56,7 +51,6 @@
     "mentions": "언급",
     "context": "맥락",
     "directions": "길찾기",
-    "backToList": "목록으로",
     "spotCount": "장소 {count}곳",
     "viewOnGoogleMaps": "구글맵에서 보기",
     "googleInfo": "Google 정보",
@@ -81,7 +75,6 @@
   },
   "geo": {
     "useLocation": "내 위치 사용",
-    "denied": "서울 표시 중",
     "browseSeoul": "서울부터 둘러보기",
     "primingTitle": "내 주변을 둘러보세요",
     "primingBody": "Sunrei는 내 위치를 중심으로 주변에 소개된 장소를 보여줘요. 위치를 공유하지 않아도 어디든 둘러볼 수 있어요.",

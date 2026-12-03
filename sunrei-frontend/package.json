@@ -11,6 +11,8 @@
     "build:admin": "pnpm --filter sunrei-admin build",
     "start": "pnpm run --parallel start",
     "lint": "pnpm run --recursive lint",
+    "typecheck": "pnpm run --recursive typecheck",
+    "test": "pnpm run --recursive test",
     "clean": "pnpm run --recursive clean && rm -rf node_modules",
     "codegen": "pnpm run --recursive codegen"
   },

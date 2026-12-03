@@ -79,9 +79,8 @@ def download_video(video_url: str, video_id: str) -> str:
     """Download video with yt-dlp, return path to temp file."""
     import yt_dlp
 
-    tmp = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False)
-    video_path = tmp.name
-    tmp.close()
+    with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp:
+        video_path = tmp.name
     os.remove(video_path)  # 파일이 이미 있으면 yt-dlp가 내려받지 않는다.
 
     ydl_opts = {
@@ -143,7 +142,7 @@ def extract_frames_and_ocr(video_path: str, ocr_langs: list[str], interval: floa
         enhanced = clahe.apply(gray)
 
         results = reader.readtext(enhanced)
-        for bbox, text, confidence in results:
+        for _bbox, text, confidence in results:
             text = text.strip()
             if confidence >= 0.3 and len(text) >= 2 and not is_noise(text):
                 raw_detections.append((timestamp, text, confidence))
@@ -285,7 +284,7 @@ def main():
     i = 2
     while i < len(sys.argv):
         if sys.argv[i] == "--lang" and i + 1 < len(sys.argv):
-            langs = [l.strip() for l in sys.argv[i + 1].split(",")]
+            langs = [lang.strip() for lang in sys.argv[i + 1].split(",")]
             i += 2
         elif sys.argv[i] == "--interval" and i + 1 < len(sys.argv):
             interval = float(sys.argv[i + 1])

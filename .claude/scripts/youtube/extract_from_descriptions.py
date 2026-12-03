@@ -31,7 +31,7 @@ import time
 import urllib.parse
 import urllib.request
 
-from _common import WS_ROOT, http_json, load_google_api_key, workspace
+from _common import http_json, load_google_api_key, workspace, write_json_atomic
 from geocode import name_matches
 
 API = "https://www.googleapis.com/youtube/v3"
@@ -46,8 +46,13 @@ CHAPTER_RE = re.compile(r"^\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*(.*)$")
 EMOJO_LEAD_RE = re.compile(r"^[\s\W_]+", re.UNICODE)  # 앞에 붙은 이모지와 기호를 떼어낸다.
 
 
+def _read_json(path):
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
+
+
 def load_selected(ws):
-    info = json.load(open(ws / "video_info.json"))
+    info = _read_json(ws / "video_info.json")
     return info.get("selectedVideos", []), info
 
 
@@ -72,7 +77,7 @@ def stage_fetch(key, ws):
     vids, _ = load_selected(ws)
     desc_file = ws / "descriptions.json"
     if desc_file.is_file():
-        cached = json.load(open(desc_file))
+        cached = _read_json(desc_file)
     else:
         cached = {}
     ids = [v["videoId"] for v in vids if v["videoId"] not in cached]
@@ -82,7 +87,8 @@ def stage_fetch(key, ws):
         url = f"{API}/videos?part=snippet&id=" + ",".join(chunk) + "&key=" + key
         st, body = http_json("GET", url)
         if st != 200:
-            print("videos API", st, str(body)[:200]); sys.exit(1)
+            print("videos API", st, str(body)[:200])
+            sys.exit(1)
         found = {it["id"]: it["snippet"] for it in body.get("items", [])}
         for vid in chunk:
             sn = found.get(vid)
@@ -92,7 +98,7 @@ def stage_fetch(key, ws):
                 "description": (sn or {}).get("description", ""),
             } if sn else {"videoId": vid, "title": "", "description": "", "missing": True}
             fetched += 1
-        json.dump(cached, open(desc_file, "w"), ensure_ascii=False, indent=2)
+        write_json_atomic(desc_file, cached)
     print(f"fetch: {fetched} new, {len(cached)} total -> {desc_file}")
     return cached
 
@@ -190,9 +196,9 @@ def area_from_address(addr):
 
 def stage_parse(ws):
     vids, info = load_selected(ws)
-    descs = json.load(open(ws / "descriptions.json"))
+    descs = _read_json(ws / "descriptions.json")
     link_cache_file = ws / "resolved_links.json"
-    link_cache = json.load(open(link_cache_file)) if link_cache_file.is_file() else {}
+    link_cache = _read_json(link_cache_file) if link_cache_file.is_file() else {}
 
     videos = []
     n_links = n_resolved = n_with_coords = n_blocks = 0
@@ -211,7 +217,7 @@ def stage_parse(ws):
         links = []
         seen = set()
         for lk in MAP_LINK_RE.findall(desc):
-            lk = lk.rstrip(".,;)]}>)\"'")
+            lk = re.sub(r'[.,;)\]}>"\']+$', "", lk)
             if lk not in seen:
                 seen.add(lk)
                 links.append(lk)
@@ -223,7 +229,7 @@ def stage_parse(ws):
             if r and r.get("latitude") is not None:
                 n_resolved += 1
                 n_with_coords += 1
-        json.dump(link_cache, open(link_cache_file, "w"), ensure_ascii=False, indent=2)
+        write_json_atomic(link_cache_file, link_cache)
         blocks = parse_blocks(desc)
         n_blocks += len(blocks)
         videos.append({
@@ -236,7 +242,7 @@ def stage_parse(ws):
             "blocks": blocks,
         })
     out = {"playlistId": info.get("id"), "videos": videos}
-    json.dump(out, open(ws / "staging.json", "w"), ensure_ascii=False, indent=2)
+    write_json_atomic(ws / "staging.json", out)
     print(f"parse: {len(videos)} videos, {n_links} links, {n_with_coords} with coords, {n_blocks} blocks -> staging.json")
     return out
 
@@ -273,16 +279,17 @@ def close(a, b, tol=0.002):
 
 
 def stage_geocode(key, ws):
-    staging = json.load(open(ws / "staging.json"))
+    staging = _read_json(ws / "staging.json")
     locs_file = ws / "locations.json"
-    existing = {v["videoId"]: v for v in (json.load(open(locs_file))["videos"] if locs_file.is_file() else {"videos": []}).get("videos", [])}
+    existing = {v["videoId"]: v for v in (_read_json(locs_file) if locs_file.is_file() else {"videos": []}).get("videos", [])}
     out_videos = []
     done = flagged = 0
     for v in staging["videos"]:
         vid = v["videoId"]
         # 이미 locations.json에 있는 영상은 다시 지오코딩하지 않는다.
         if vid in existing:
-            out_videos.append(existing[vid]); continue
+            out_videos.append(existing[vid])
+            continue
         places = []
         for r in v["resolved"]:
             if r.get("latitude") is None:
@@ -337,19 +344,21 @@ def stage_geocode(key, ws):
             "locations": places,
         })
         time.sleep(0.3)  # Places API 호출 사이를 띄운다.
-    json.dump({"videos": out_videos}, open(locs_file, "w"), ensure_ascii=False, indent=2)
+    write_json_atomic(locs_file, {"videos": out_videos})
     print(f"geocode: {done} resolved, {flagged} flagged -> {locs_file}")
 
 
 def main():
     args = sys.argv[1:]
     if not args:
-        print(__doc__); sys.exit(1)
+        print(__doc__)
+        sys.exit(1)
     ws_id, stage = args[0], (args[1] if len(args) > 1 else "all")
     ws = workspace(ws_id)
     key = load_google_api_key()
     if not key:
-        print("No Google API key."); sys.exit(1)
+        print("No Google API key.")
+        sys.exit(1)
     if stage in ("fetch", "all"):
         stage_fetch(key, ws)
     if stage in ("parse", "all"):

@@ -212,7 +212,7 @@ def main():
             try:
                 media_urls = graph_media_urls(args.api_fallback, wanted)
             except TokenExpired as error:
-                raise SystemExit(str(error))
+                raise SystemExit(str(error)) from error
             for code in sorted(wanted):
                 url = media_urls.get(code)
                 if not url:

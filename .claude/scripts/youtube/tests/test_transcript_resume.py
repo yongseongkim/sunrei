@@ -167,7 +167,7 @@ class TranscriptResumeTests(unittest.TestCase):
         self.assertEqual(self.run_review().call_count, 3)
 
         current = self.get()["videos"]["video-1"]["processedChunks"]
-        for old, new in zip(previous, current):
+        for old, new in zip(previous, current, strict=True):
             self.assertEqual(old["promptSha256"], new["promptSha256"])
             self.assertNotEqual(old["policySha256"], new["policySha256"])
         self.assert_pending_and_unapplied()

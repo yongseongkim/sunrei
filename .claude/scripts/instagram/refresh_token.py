@@ -61,7 +61,7 @@ def graph_token(params):
     except urllib.error.HTTPError as error:
         # 요청 URL에 앱 시크릿과 토큰이 들어 있어서 Meta가 준 오류 내용만 보여 준다.
         payload = json.loads(error.read() or b"{}").get("error", {})
-        raise SystemExit(f"Token request failed (HTTP {error.code}): #{payload.get('code')} {payload.get('message')}")
+        raise SystemExit(f"Token request failed (HTTP {error.code}): #{payload.get('code')} {payload.get('message')}") from error
 
 
 class CallbackHandler(http.server.BaseHTTPRequestHandler):

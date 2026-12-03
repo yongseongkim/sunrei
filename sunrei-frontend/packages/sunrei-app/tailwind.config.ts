@@ -9,14 +9,6 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        'pantone-mocha-mousse': 'var(--pantone-mocha-mousse)',
-        'pantone-tendril': 'var(--pantone-tendril)',
-        'pantone-cornflower-blue': 'var(--pantone-cornflower-blue)',
-        'pantone-viola': 'var(--pantone-viola)',
-        'pantone-cobblestone': 'var(--pantone-cobblestone)',
-        'pantone-willow': 'var(--pantone-willow)',
-        'pantone-gardenia': 'var(--pantone-gardenia)',
-
         background: 'var(--background)',
         foreground: 'var(--foreground)',
         card: {

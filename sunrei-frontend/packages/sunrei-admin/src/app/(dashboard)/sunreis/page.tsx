@@ -8,6 +8,7 @@ import {
   useSetSunreiPublished,
 } from '@/lib/hooks/use-sunreis';
 import { useListNavigation } from '@/lib/hooks/use-list-navigation';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -51,8 +52,7 @@ export default function SunreisPage() {
 
   const error =
     queryError?.message ||
-    (deleteMutation.error as any)?.response?.data?.error ||
-    null;
+    (deleteMutation.error ? getApiErrorMessage(deleteMutation.error) || 'Failed to delete Sunrei' : null);
 
   const handleDelete = (id: string) => {
     if (typeof window !== 'undefined' && !confirm('Delete this Sunrei?')) return;

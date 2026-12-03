@@ -6,15 +6,6 @@
   --font-sans: "Pretendard Variable", -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Helvetica Neue", "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   --font-mono: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* 브랜드 색은 Pantone 2025 팔레트에서 골랐다. */
-  --pantone-mocha-mousse: #A47764;
-  --pantone-tendril: #B4D79E;
-  --pantone-cornflower-blue: #6495ED;
-  --pantone-viola: #9370DB;
-  --pantone-cobblestone: #8B8680;
-  --pantone-willow: #9CAF88;
-  --pantone-gardenia: #F8F6F0;
-
   --radius: 0.75rem;
   --background: #f8f6f0;
   --foreground: #2f2b27;

@@ -229,7 +229,9 @@ def write_json(path, value):
 
 def run_workflow(run_dir, candidates, api_key, metadata=None, timeline=None, comments=None):
     run_dir = Path(run_dir)
-    read = lambda name: json.loads((run_dir / name).read_text(encoding="utf-8"))
+
+    def read(name):
+        return json.loads((run_dir / name).read_text(encoding="utf-8"))
     metadata = video_metadata(metadata if metadata is not None else read("metadata.json"))
     timeline = timeline if timeline is not None else read("evidence_timeline.json")
     comments = comments if comments is not None else (read("creator_comments.json")
@@ -245,13 +247,13 @@ def run_workflow(run_dir, candidates, api_key, metadata=None, timeline=None, com
         evidence = [r for r in ledger["records"] if r["evidenceId"] in candidate["evidenceIds"]]
         identity = store.run("identity-" + candidate["candidateId"], {"candidate": candidate, "evidence": evidence, **agent_config},
                              [IDENTITY_PROMPT, IDENTITY_SCHEMA, Path(__file__), HERE / "structured_agent.py", HERE / "codex_headless.py", HERE / "claude_headless.py"],
-                             lambda: resolve_identity(candidate, evidence))
+                             lambda cand=candidate, ev=evidence: resolve_identity(cand, ev))
         # A corrupted/foreign/stale handoff can never authorize lookup.
         identity = validate_identity(candidate, evidence, identity)
         identities.append(identity)
         match = store.run("match-" + candidate["candidateId"], {"identity": identity, "keyAvailable": bool(api_key), **agent_config},
                           [MATCH_PROMPT, MATCH_SCHEMA, Path(__file__), HERE / "geocode.py", HERE / "structured_agent.py", HERE / "codex_headless.py", HERE / "claude_headless.py"],
-                          lambda: match_identity(identity, api_key))
+                          lambda ident=identity: match_identity(ident, api_key))
         if match.get("identityRevision") != digest(identity) or match.get("candidateId") != candidate["candidateId"]:
             raise ValueError("stale match identity revision")
         matches.append(match)

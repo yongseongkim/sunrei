@@ -10,7 +10,7 @@ async function load(path) {
 }
 function store(path) {
   const { outputText } = ts.transpileModule(readFileSync(new URL(path, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
-  const module = { exports: {} }; new Function('require', 'module', 'exports', outputText)(require, module, module.exports); return module.exports;
+  const cjsModule = { exports: {} }; new Function('require', 'module', 'exports', outputText)(require, cjsModule, cjsModule.exports); return cjsModule.exports;
 }
 const { markerVisual } = await load('../src/lib/map-markers.ts');
 const { lookupPanorama, PanoramaUnavailable, mapsStreetViewUrl } = await load('../src/lib/street-view.ts');

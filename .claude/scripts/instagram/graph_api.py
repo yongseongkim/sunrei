@@ -96,11 +96,11 @@ class GraphApi:
                     log(f"Graph API rate limited (#{code}); waiting 10 minutes")
                     time.sleep(600)
                 elif code == 1 and "reduce the amount of data" in (payload.get("message") or ""):
-                    raise TooMuchData(payload.get("message"))
+                    raise TooMuchData(payload.get("message")) from error
                 elif code == 190:
-                    raise TokenExpired(f"Instagram token expired or invalid. Refresh it with: {REFRESH_HINT}")
+                    raise TokenExpired(f"Instagram token expired or invalid. Refresh it with: {REFRESH_HINT}") from error
                 else:
-                    raise RuntimeError(f"Graph API error #{code}: {payload.get('message')}")
+                    raise RuntimeError(f"Graph API error #{code}: {payload.get('message')}") from error
             except (urllib.error.URLError, TimeoutError) as error:
                 log(f"Graph API network error {error}; retrying in 1 minute")
                 time.sleep(60)

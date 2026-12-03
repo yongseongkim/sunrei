@@ -270,7 +270,7 @@ def _run_accounts(args):
                 if args.commit and profile and account.get("sunreiId"):
                     set_profile_picture(api, source_of_sunrei(api, account["sunreiId"]), profile.get("profile_picture_url"))
         except TokenExpired as error:
-            raise SystemExit(str(error))
+            raise SystemExit(str(error)) from error
         if args.commit:
             reset_stale(api, account, args.stale_hours)
         pending = sorted(
