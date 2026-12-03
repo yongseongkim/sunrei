@@ -24,8 +24,10 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import write_json_atomic  # noqa: E402
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from common.atomic_io import write_json_atomic  # noqa: E402
 from graph_api import shortcode_of  # noqa: E402
 
 SCRIPT_JSON = re.compile(r'<script type="application/json"[^>]*>(.*?)</script>', re.S)

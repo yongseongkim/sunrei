@@ -8,6 +8,7 @@ ignore = ["E501", "E402"]
 
 [tool.pytest.ini_options]
 testpaths = [
+  "common/tests",
   "youtube/tests",
   "instagram/tests",
 ]

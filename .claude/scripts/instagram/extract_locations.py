@@ -90,8 +90,10 @@ def main():
     parser.add_argument("--batch", type=int, default=15)
     args = parser.parse_args()
 
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     sys.path.insert(0, str(HERE.parent / "youtube"))
-    from _common import write_json_atomic
+    from common.atomic_io import write_json_atomic
     from structured_agent import run_structured
 
     data = json.loads(args.input_json.read_text())

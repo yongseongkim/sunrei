@@ -93,11 +93,17 @@ jobs:
       - name: Lint collector scripts
         run: uvx ruff check --config .claude/scripts/pyproject.toml .claude/scripts
 
+      - name: Run common collector tests
+        run: python3 -m unittest discover -s .claude/scripts/common/tests
+
       - name: Run YouTube collector tests
         run: python3 -m unittest discover -s .claude/scripts/youtube/tests
 
       - name: Run Instagram collector tests
         run: python3 -m unittest discover -s .claude/scripts/instagram/tests
+
+      - name: Run offline place-matching evaluation
+        run: python3 .claude/scripts/youtube/eval_matching.py
 
   helm:
     name: Helm chart version parity

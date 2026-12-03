@@ -21,8 +21,11 @@ import time
 from difflib import SequenceMatcher
 from pathlib import Path
 
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import write_json_atomic  # noqa: E402
+from common.atomic_io import write_json_atomic  # noqa: E402
 from extract_onscreen_text import is_noise  # noqa: E402
 
 MIN_CONFIDENCE = 0.3

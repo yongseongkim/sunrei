@@ -23,16 +23,15 @@ migration 이미지는 ArgoCD PreSync hook Job으로 실행되어, 새 Pod가 �
 ./scripts/release.sh
 ```
 
-스크립트는 `.env`와 `application-prod.conf` 외에 커밋하지 않은 변경이 없는지 확인한다.
+스크립트는 `main` 브랜치, 깨끗한 working tree(`git status --porcelain`), `origin/main`과의 동기화 상태, 현재 `HEAD`에 이미 semver 태그가 없는지 확인한다.
 그다음 가장 최근 `vX.Y.Z` 태그의 patch 버전을 하나 올린 태그를 만들어 push하며, 버전 인자는 받지 않는다.
 
-태그 push가 `.github/workflows/docker-publish.yml`을 실행한다.
+태그 push가 `.github/workflows/docker-publish.yml`을 실행한다(`concurrency`로 동시 릴리스 직렬화).
 
-1. build: admin, app, server, migration 이미지를 `deploy/dockerfiles/*.Dockerfile`로 빌드해 `ghcr.io/yongseongkim/sunrei/<name>`에 `X.Y.Z`와 `latest` 태그로 올린다.
-2. update-chart: 모든 이미지가 올라간 뒤 `deploy/helm/Chart.yaml`과 `values.yaml`의 버전을 바꿔 `main`에 커밋한다.
+1. build: admin(`NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` 포함), app, server, migration 이미지를 `deploy/dockerfiles/*.Dockerfile`로 빌드해 `ghcr.io/yongseongkim/sunrei/<name>`에 `X.Y.Z`와 `latest` 태그로 올린다.
+2. create-tag (수동 실행 시): 이미지 빌드 대상 커밋(`github.sha`)에 태그를 멱등하게 생성한다.
+3. update-chart: 모든 이미지가 올라간 뒤 `origin/main`을 rebase해 `deploy/helm/Chart.yaml`과 `values.yaml`의 버전을 바꿔 `main`에 커밋한다.
    chart가 이미지보다 먼저 바뀌지 않으므로 ArgoCD가 아직 없는 이미지 태그를 배포하는 일이 없다.
-
-GitHub Actions 화면에서 workflow를 직접 실행할 수도 있으며, 이때는 이미지와 chart를 갱신한 뒤 마지막에 태그를 만든다.
 
 `NEXT_PUBLIC_*` 값은 이미지를 빌드할 때 Next.js 번들에 들어가므로, 바꾸려면 GitHub repository variables를 고치고 다시 릴리스한다.
 
@@ -46,8 +45,7 @@ GitHub Actions 화면에서 workflow를 직접 실행할 수도 있으며, 이�
 | `values.yaml` 이미지 태그 | `v`를 붙이지 않는다 | `0.12.0` |
 | GHCR 이미지 태그 | `v`를 붙이지 않는다 | `0.12.0` |
 
-workflow가 git 태그에서 `v`를 떼어 이미지 태그와 chart 버전을 만든다.
-이미지 태그에 `v`를 붙이면 `ImagePullBackOff`가 난다.
+workflow가 git 태그에서 `v`를 떼어 이미지 태그와 chart 버전을 만든다. `scripts/check-helm-versions.sh`(CI에서 실행)가 `Chart.yaml`과 `values.yaml`의 버전 일치를 자동으로 검사한다.
 
 ## Helm chart
 

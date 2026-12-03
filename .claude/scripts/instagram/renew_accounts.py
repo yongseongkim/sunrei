@@ -35,8 +35,11 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(HERE.parent / "youtube"))
-from _common import ROOT, acquire_lock, load_google_api_key, write_json_atomic  # noqa: E402
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+from common.atomic_io import acquire_lock, write_json_atomic  # noqa: E402
+from common.models import PostStatus, Promotion  # noqa: E402
+from common.sops import ROOT, load_google_api_key  # noqa: E402
 from extract_locations import post_input as prompt_post_input  # noqa: E402
 from extraction_runs import api_location_tag, candidate_input, ocr_text, run_request, status_after_run, whisper_text  # noqa: E402
 from graph_api import GraphApi, TokenExpired, log, post_input  # noqa: E402
@@ -47,8 +50,8 @@ from post_images import save_post_images  # noqa: E402
 from reel_evidence import PERMANENT_AUDIO_ERRORS  # noqa: E402
 
 AUTOMATION_ROOT = ROOT / ".claude" / "workspace" / "instagram" / "automation"
-AD_PROMOTIONS = {"DISCLOSED_AD", "SELF_PROMOTION"}
-PROCESSABLE = ("PENDING", "FAILED")
+AD_PROMOTIONS = {str(Promotion.DISCLOSED_AD), str(Promotion.SELF_PROMOTION)}
+PROCESSABLE = (str(PostStatus.PENDING), str(PostStatus.FAILED))
 
 
 def account_run_dir(username, root=AUTOMATION_ROOT):

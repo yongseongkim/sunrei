@@ -31,8 +31,11 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import UA, write_json_atomic  # noqa: E402
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from common.admin_api import UA  # noqa: E402
+from common.atomic_io import write_json_atomic  # noqa: E402
 from graph_api import GraphApi, TokenExpired, log, shortcode_of  # noqa: E402
 
 SHORTCODE = re.compile(r"^[A-Za-z0-9_-]{5,}$")

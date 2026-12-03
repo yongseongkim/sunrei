@@ -3,39 +3,29 @@
 The collector, the workspace import, and the skills store accounts, posts,
 texts, and extraction runs through ``/admin/instagram/*``, so they run on any
 machine that reaches the API. ``SUNREI_API_URL`` selects the server (default:
-production). Requests, tokens, and errors come from the YouTube collection
-client.
+production). Shared HTTP, token refresh, pagination, and resumable write
+reconciliation live in ``common.admin_api.AdminApiClient``.
 """
 
-import copy
-import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from collection_api import CollectionApi, CollectionApiError, json_string, marker_document, workflow_write_key  # noqa: E402,F401
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from common.admin_api import (  # noqa: E402,F401
+    AdminApiClient,
+    CollectionApiError,
+    json_string,
+    marker_document,
+    workflow_write_key,
+)
 
 POSTS_PER_UPSERT = 100
 
 
-class InstagramCollectionApi(CollectionApi):
-    def _paged(self, path, query):
-        items, next_token = [], None
-        while True:
-            page = self.request("GET", path, query={**query, "size": 100, "nextToken": next_token})
-            items.extend(page["data"])
-            next_token = page.get("nextToken")
-            if not next_token:
-                return items
-
-    def _optional(self, path):
-        try:
-            return self.request("GET", path)
-        except CollectionApiError as error:
-            if error.status == 404:
-                return None
-            raise
-
+class InstagramCollectionApi(AdminApiClient):
     # ===== Accounts =====
 
     def list_accounts(self):
@@ -92,63 +82,22 @@ class InstagramCollectionApi(CollectionApi):
             "fullText": full_text,
             "params": json_string(params),
         }
-        path = f"/admin/instagram/posts/{post_id}/texts"
-        if not self.resume_writes:
-            return self.request("POST", path, body)
-        settings = marker_document(params, "params")
-        settings.pop("workflowWriteKey", None)
-        body["params"] = json_string(settings)
-        key = workflow_write_key(body, "params", "workflowWriteKey")
-        settings["workflowWriteKey"] = key
-        body["params"] = json_string(settings)
-        return self._resumable_post_write(post_id, path, body, "texts", "params", "workflowWriteKey", key)
+        return self._resumable_create_text(
+            lambda: self.get_post(post_id),
+            "post",
+            f"/admin/instagram/posts/{post_id}/texts",
+            body,
+            params,
+        )
 
     def create_extraction_run(self, post_id, body):
-        path = f"/admin/instagram/posts/{post_id}/extraction-runs"
-        if not self.resume_writes or body.get("status") != "SUCCEEDED":
-            return self.request("POST", path, body)
-        body = copy.deepcopy(body)
-        output = marker_document(body.get("rawOutput"), "rawOutput")
-        output.pop("_workflowWriteKey", None)
-        body["rawOutput"] = json_string(output)
-        key = workflow_write_key(body, "rawOutput", "_workflowWriteKey", ("startedAt", "finishedAt", "batchId"))
-        output["_workflowWriteKey"] = key
-        body["rawOutput"] = json_string(output)
-        return self._resumable_post_write(post_id, path, body, "runs", "rawOutput", "_workflowWriteKey", key)
-
-    def _stored_post_write(self, post_id, collection, document_field, marker, key):
-        detail = self.get_post(post_id)
-        if not isinstance(detail, dict) or not isinstance(detail.get(collection), list):
-            raise RuntimeError(f"Cannot verify stored {collection}: invalid post detail response")
-        for record in detail[collection]:
-            if not isinstance(record, dict):
-                raise RuntimeError(f"Cannot verify stored {collection}: invalid record")
-            document = record.get(document_field)
-            if isinstance(document, str):
-                try:
-                    document = json.loads(document)
-                except ValueError as error:
-                    raise RuntimeError(f"Cannot verify stored {collection}: invalid {document_field} JSON") from error
-            if not isinstance(document, dict) or document.get(marker) != key:
-                continue
-            if collection == "runs" and record.get("status") != "SUCCEEDED":
-                continue
-            if not record.get("id"):
-                raise RuntimeError(f"Cannot verify stored {collection}: matching record has no ID")
-            return record
-        return None
-
-    def _resumable_post_write(self, post_id, path, body, collection, document_field, marker, key):
-        existing = self._stored_post_write(post_id, collection, document_field, marker, key)
-        if existing is not None:
-            return existing
-        try:
-            return self.request("POST", path, body)
-        except RuntimeError:
-            existing = self._stored_post_write(post_id, collection, document_field, marker, key)
-            if existing is not None:
-                return existing
-            raise
+        return self._resumable_create_extraction_run(
+            lambda: self.get_post(post_id),
+            "post",
+            f"/admin/instagram/posts/{post_id}/extraction-runs",
+            body,
+            ignored_fields=("startedAt", "finishedAt", "batchId"),
+        )
 
     # ===== Extracted places =====
 
