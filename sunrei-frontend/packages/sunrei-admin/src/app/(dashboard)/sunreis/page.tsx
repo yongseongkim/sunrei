@@ -1,6 +1,7 @@
 'use client';
 
 import { SunreiDTO, SourceType, SunreiSort } from '@/api/admin';
+import { SOURCE_TYPES, sourceTypeLabel } from '@/lib/source-types';
 import { useMemo } from 'react';
 import {
   useSunreis,
@@ -105,9 +106,9 @@ export default function SunreisPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            {Object.values(SourceType).map((t) => (
+            {SOURCE_TYPES.map((t) => (
               <SelectItem key={t} value={t}>
-                {t}
+                {sourceTypeLabel(t)}
               </SelectItem>
             ))}
           </SelectContent>

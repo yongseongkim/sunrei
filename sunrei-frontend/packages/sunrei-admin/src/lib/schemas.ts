@@ -1,4 +1,5 @@
-import { PlaceCategory } from '@/api/admin';
+import { PlaceCategory, SourceType } from '@/api/admin';
+import { isLinkOutSource } from '@/lib/source-types';
 import { z } from 'zod';
 
 export const MAX_SUNREI_IMAGES = 10;
@@ -56,7 +57,7 @@ export type SunreiFormValue = z.infer<typeof sunreiSchema>;
 
 export const sourceSchema = z
   .object({
-    type: z.enum(['YOUTUBE', 'INSTAGRAM', 'TV', 'ANIME', 'OTHER']),
+    type: z.nativeEnum(SourceType),
     name: z.string().trim().min(1, 'Name is required'),
     nameEn: z.string().optional(),
     nameKo: z.string().optional(),
@@ -65,7 +66,7 @@ export const sourceSchema = z
     posterImage: imageSchema.nullable(),
   })
   .superRefine((v, ctx) => {
-    const isLinkOut = v.type === 'YOUTUBE' || v.type === 'INSTAGRAM';
+    const isLinkOut = isLinkOutSource(v.type);
     const url = v.externalUrl?.trim() ?? '';
     if (isLinkOut && !url) {
       ctx.addIssue({

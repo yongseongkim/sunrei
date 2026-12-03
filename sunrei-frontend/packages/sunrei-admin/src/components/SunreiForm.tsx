@@ -31,11 +31,17 @@ import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { cn } from '@/lib/utils';
 
-type SunreiFormProps = {
-  mode: 'create' | 'edit';
-  sunreiId?: string;
+type SunreiFormProps = (
+  | { mode: 'create' }
+  | { mode: 'edit'; sunreiId: string }
+) & {
   onSuccess: () => void;
   onCancel: () => void;
+};
+
+type PlacePickerState = {
+  spotIndex: number;
+  initialPlace?: PlaceInput;
 };
 
 const emptySpot: SunreiFormValue['spots'][number] = {
@@ -47,16 +53,11 @@ const emptySpot: SunreiFormValue['spots'][number] = {
   images: [],
 };
 
-export default function SunreiForm({
-  mode,
-  sunreiId,
-  onSuccess,
-  onCancel,
-}: SunreiFormProps) {
+export default function SunreiForm(props: SunreiFormProps) {
+  const { mode, onSuccess, onCancel } = props;
+  const sunreiId = props.mode === 'edit' ? props.sunreiId : undefined;
   const [roadviewSpotId, setRoadviewSpotId] = useState<string | null>(null);
-  const [mapModalOpen, setMapModalOpen] = useState(false);
-  const [currentSpotIndex, setCurrentSpotIndex] = useState<number | null>(null);
-  const [editingPlace, setEditingPlace] = useState<PlaceInput | undefined>();
+  const [placePicker, setPlacePicker] = useState<PlacePickerState | null>(null);
   const [spotTags, setSpotTags] = useState<TagDTO[][]>([]);
 
   const { data: sunreiData, isLoading: loading } = useSunrei(sunreiId || '');
@@ -160,16 +161,17 @@ export default function SunreiForm({
   };
 
   const openMapForPlace = (spotIndex: number) => {
-    setCurrentSpotIndex(spotIndex);
     const spot = watch(`spots.${spotIndex}`);
-    setEditingPlace((spot?.place ?? undefined) as PlaceInput | undefined);
-    setMapModalOpen(true);
+    setPlacePicker({
+      spotIndex,
+      initialPlace: (spot?.place ?? undefined) as PlaceInput | undefined,
+    });
   };
 
   const handlePlaceSelect = (place: PlaceInput) => {
-    if (currentSpotIndex === null) return;
-    setValue(`spots.${currentSpotIndex}.place`, place, { shouldValidate: true });
-    setMapModalOpen(false);
+    if (!placePicker) return;
+    setValue(`spots.${placePicker.spotIndex}.place`, place, { shouldValidate: true });
+    setPlacePicker(null);
   };
 
   const handleSpotTagsChange = (
@@ -387,10 +389,10 @@ export default function SunreiForm({
           />
         )}
       <PlaceSearchModal
-        isOpen={mapModalOpen}
-        onClose={() => setMapModalOpen(false)}
+        isOpen={placePicker !== null}
+        onClose={() => setPlacePicker(null)}
         onPlaceSelect={handlePlaceSelect}
-        initialPlace={editingPlace}
+        initialPlace={placePicker?.initialPlace}
       />
     </div>
   );

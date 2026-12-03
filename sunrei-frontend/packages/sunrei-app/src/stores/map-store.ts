@@ -1,7 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-import type { Bounds, LatLng, MapMode } from '@/hooks/use-map';
+import type { Bounds, LatLng, MapMode } from '@/domain/map';
 
 export const SEOUL: LatLng = { lat: 37.5665, lng: 126.978 };
 const DEFAULT_ZOOM = 12;

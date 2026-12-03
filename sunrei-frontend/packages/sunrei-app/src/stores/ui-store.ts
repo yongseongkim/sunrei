@@ -1,14 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
-
-export type MapMode = 'nearby' | 'source';
-
-interface VideoPreview {
-  sunreiId: string;
-  returnTo: 'nearby' | 'source';
-  fromSearch?: boolean; // 검색 결과에서 열었으면 뒤로 가기가 검색 화면을 다시 연다.
-}
+import type { Snap, UiOverlay, VideoPreview } from '@/domain/map';
 
 export type StreetViewCamera = {
   panoramaId: string;
@@ -16,6 +9,7 @@ export type StreetViewCamera = {
   pitch: number;
   zoom: number;
 };
+
 const closedView = {
   activeSpotId: null,
   streetViewOpen: false,
@@ -33,10 +27,11 @@ interface UiState {
   selectSpot: (placeId: string, spotId: string, open: boolean) => void;
   closeStreetView: () => void;
   unavailableStreetView: () => void;
+
   isMobile: boolean;
   setIsMobile: (m: boolean) => void;
-  mobileSnap: 'peek' | 'half' | 'full';
-  setMobileSnap: (snap: 'peek' | 'half' | 'full') => void;
+  mobileSnap: Snap;
+  setMobileSnap: (snap: Snap) => void;
 
   activePlaceId: string | null;
   setActivePlace: (id: string | null) => void;
@@ -50,22 +45,17 @@ interface UiState {
   // 검색 결과에서 Source를 열었으면 채널 화면의 뒤로 가기가 검색 화면을 다시 연다.
   sourceFromSearch: boolean;
   setSourceFromSearch: (v: boolean) => void;
-  filtersOpen: boolean;
-  setFiltersOpen: (v: boolean) => void;
+
+  /** 한 번에 최대 하나의 모달 오버레이만 열릴 수 있다. */
+  overlay: UiOverlay;
+  setOverlay: (overlay: UiOverlay) => void;
 
   onboarding: 'priming' | 'locating' | 'done';
   setOnboarding: (v: 'priming' | 'locating' | 'done') => void;
 
-  loginOpen: boolean;
-  setLoginOpen: (v: boolean) => void;
-
   // Sunrei 하나의 장소만 지도와 목록에 보여 주는 미리보기이며 nearby와 source 모드 위에 겹쳐 열린다.
   videoPreview: VideoPreview | null;
-  enterVideoPreview: (
-    sunreiId: string,
-    returnTo: MapMode,
-    fromSearch?: boolean,
-  ) => void;
+  enterVideoPreview: (sunreiId: string, fromSearch?: boolean) => void;
   exitVideoPreview: () => void;
 }
 
@@ -104,20 +94,19 @@ export const useUiStore = create<UiState>((set) => ({
   setSearchQuery: (q) => set({ searchQuery: q }),
   sourceFromSearch: false,
   setSourceFromSearch: (v) => set({ sourceFromSearch: v }),
-  filtersOpen: false,
-  setFiltersOpen: (v) => set({ filtersOpen: v }),
+
+  overlay: null,
+  setOverlay: (overlay) => set({ overlay }),
 
   onboarding: 'done',
   setOnboarding: (v) => set({ onboarding: v }),
-  loginOpen: false,
-  setLoginOpen: (v) => set({ loginOpen: v }),
 
   videoPreview: null,
-  enterVideoPreview: (sunreiId, returnTo, fromSearch = false) =>
+  enterVideoPreview: (sunreiId, fromSearch = false) =>
     // 장소 상세가 미리보기보다 우선하므로 열려 있던 장소를 닫아야 미리보기가 보인다.
     set({
       ...closedView,
-      videoPreview: { sunreiId, returnTo, fromSearch },
+      videoPreview: { sunreiId, fromSearch },
       activePlaceId: null,
     }),
   exitVideoPreview: () =>

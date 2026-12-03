@@ -28,7 +28,7 @@ function capture(restoring?: NavigationSnapshot): NavigationSnapshot {
     preview: ui.videoPreview ? { ...ui.videoPreview } : null,
     searchOpen: ui.searchOpen,
     searchQuery: ui.searchQuery,
-    overlay: ui.loginOpen ? 'login' : ui.filtersOpen ? 'filters' : null,
+    overlay: ui.overlay,
     sourceFromSearch: ui.sourceFromSearch,
     mobileSnap: ui.mobileSnap,
     scrollTop: 0,
@@ -122,8 +122,7 @@ export function useDeepLinkSync() {
           searchQuery: snapshot.searchQuery,
           sourceFromSearch: snapshot.sourceFromSearch,
           mobileSnap: snapshot.mobileSnap,
-          filtersOpen: snapshot.overlay === 'filters',
-          loginOpen: snapshot.overlay === 'login',
+          overlay: snapshot.overlay ?? null,
         });
         if (restoreViewport && state.center) {
           const map = useMapStore.getState().map;

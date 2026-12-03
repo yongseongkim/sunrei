@@ -32,11 +32,17 @@ export function localeFromAcceptLanguage(header: string | null | undefined): Loc
   return DEFAULT_LOCALE;
 }
 
+export function formatTagLabel(
+  tag: { labelKo?: string | null; labelEn?: string | null } | null | undefined,
+  locale: string,
+): string {
+  if (!tag) return '';
+  if (locale === 'en') return tag.labelEn || tag.labelKo || '';
+  return tag.labelKo || tag.labelEn || '';
+}
+
 export function useTagLabel() {
   const locale = useLocale();
-  return (tag: { labelKo?: string | null; labelEn?: string | null } | null | undefined) => {
-    if (!tag) return '';
-    if (locale === 'en') return tag.labelEn || tag.labelKo || '';
-    return tag.labelKo || tag.labelEn || '';
-  };
+  return (tag: { labelKo?: string | null; labelEn?: string | null } | null | undefined) =>
+    formatTagLabel(tag, locale);
 }

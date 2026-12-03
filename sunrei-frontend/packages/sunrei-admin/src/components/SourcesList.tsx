@@ -5,14 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Edit2 } from 'lucide-react';
-
-const TYPE_BEHAVIOR: Record<string, string> = {
-  YOUTUBE: 'Links out ↗',
-  INSTAGRAM: 'Links out ↗',
-  TV: 'Managed page',
-  ANIME: 'Managed page',
-  OTHER: 'Managed page',
-};
+import { sourceTypeBehavior } from '@/lib/source-types';
 
 export default function SourcesList({
   sources,
@@ -45,7 +38,9 @@ export default function SourcesList({
               {s.sunreiCount ?? 0} sunreis · {s.spotCount ?? 0} spots
             </p>
           </div>
-          <span className="hidden text-[12.5px] text-muted-foreground sm:inline">{TYPE_BEHAVIOR[s.type]}</span>
+          <span className="hidden text-[12.5px] text-muted-foreground sm:inline">
+            {sourceTypeBehavior(s.type)}
+          </span>
           <Button variant="outline" size="sm" onClick={() => onEdit(s.id!)}>
             <Edit2 className="h-3.5 w-3.5" />
             Edit

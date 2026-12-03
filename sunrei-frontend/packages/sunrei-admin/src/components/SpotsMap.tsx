@@ -1,5 +1,6 @@
 'use client';
 
+import { config } from '@/lib/config';
 import { Wrapper } from '@googlemaps/react-wrapper';
 import { useEffect, useRef, useState } from 'react';
 
@@ -18,12 +19,23 @@ interface SpotsMapProps {
   height?: string;
 }
 
+function hasCoords(place: SpotPlace): place is NonNullable<SpotPlace> & { latitude: number; longitude: number } {
+  return (
+    place != null &&
+    typeof place.latitude === 'number' &&
+    Number.isFinite(place.latitude) &&
+    typeof place.longitude === 'number' &&
+    Number.isFinite(place.longitude)
+  );
+}
+
 function Map({ spots }: { spots: SpotsMapProps['spots'] }) {
+  const mapContainerRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const overlaysRef = useRef<google.maps.OverlayView[]>([]);
 
   useEffect(() => {
-    const mapElement = document.getElementById('spots-map');
+    const mapElement = mapContainerRef.current;
     if (!mapElement || !window.google || map) return;
 
     const newMap = new google.maps.Map(mapElement, {
@@ -67,9 +79,7 @@ function Map({ spots }: { spots: SpotsMapProps['spots'] }) {
     // 핀 번호가 SpotCard 번호와 같도록 장소 없는 spot을 걸러내기 전의 순서를 쓴다.
     const validSpots = spots
       .map((spot, originalIndex) => ({ spot, originalIndex }))
-      .filter(
-        ({ spot }) => spot.place && spot.place.latitude && spot.place.longitude,
-      );
+      .filter(({ spot }) => hasCoords(spot.place));
 
     if (validSpots.length === 0) return;
 
@@ -172,9 +182,7 @@ function Map({ spots }: { spots: SpotsMapProps['spots'] }) {
         map.setCenter(bounds.getCenter());
         map.setZoom(15);
       } else {
-        map.fitBounds(bounds);
-        const padding = { top: 50, right: 50, bottom: 50, left: 50 };
-        map.fitBounds(bounds, padding);
+        map.fitBounds(bounds, { top: 50, right: 50, bottom: 50, left: 50 });
       }
     }
 
@@ -185,15 +193,13 @@ function Map({ spots }: { spots: SpotsMapProps['spots'] }) {
     };
   }, [spots, map]);
 
-  return <div id="spots-map" className="w-full h-full rounded-lg" />;
+  return <div ref={mapContainerRef} className="w-full h-full rounded-lg" />;
 }
 
 export default function SpotsMap({ spots, height = '400px' }: SpotsMapProps) {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || '';
+  const apiKey = config.googleMaps.apiKey;
 
-  const hasValidSpots = spots.some(
-    (spot) => spot.place && spot.place.latitude && spot.place.longitude,
-  );
+  const hasValidSpots = spots.some((spot) => hasCoords(spot.place));
 
   if (!hasValidSpots) {
     return (

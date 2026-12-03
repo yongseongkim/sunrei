@@ -7,7 +7,7 @@ import { Loader2, LogOut } from 'lucide-react';
 import { config } from '@/lib/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useUiStore } from '@/stores/ui-store';
-import { Avatar } from '@/components/wf';
+import { Avatar, SheetModal } from '@/components/wf';
 import { cn } from '@/lib/utils';
 import { navigateBack } from '@/lib/navigation-history';
 
@@ -117,7 +117,7 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
   const t = useTranslations('auth');
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const setLoginOpen = useUiStore((s) => s.setLoginOpen);
+  const setOverlay = useUiStore((s) => s.setOverlay);
   const [menuOpen, setMenuOpen] = useState(false);
 
   if (!user) {
@@ -125,7 +125,7 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
       return (
         <button
           type="button"
-          onClick={() => setLoginOpen(true)}
+          onClick={() => setOverlay('login')}
           aria-label={t('signIn')}
           className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line2 bg-card text-ink2 shadow-[0_2px_8px_rgba(0,0,0,0.1)]"
         >
@@ -139,7 +139,7 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
     return (
       <button
         type="button"
-        onClick={() => setLoginOpen(true)}
+        onClick={() => setOverlay('login')}
         className="inline-flex items-center gap-1.5 rounded-full border border-[#dadce0] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[#3c4043] shadow-sm hover:bg-[#f8f9fa]"
       >
         <GoogleG size={15} />
@@ -209,35 +209,27 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
 
 export function LoginModal() {
   const t = useTranslations('auth');
-  const open = useUiStore((s) => s.loginOpen);
-  const setLoginOpen = useUiStore((s) => s.setLoginOpen);
+  const open = useUiStore((s) => s.overlay === 'login');
+  const setOverlay = useUiStore((s) => s.setOverlay);
   const isMobile = useUiStore((s) => s.isMobile);
   const close = () => {
     // A Google callback may finish after the user has already gone back.
-    if (useUiStore.getState().loginOpen) navigateBack(() => setLoginOpen(false));
+    if (useUiStore.getState().overlay === 'login') navigateBack(() => setOverlay(null));
   };
   const { login, loading, error } = useGoogleLogin(close);
-  if (!open) return null;
   // 모바일 판단은 앱 레이아웃과 같은 1024px 기준(isMobile)을 따른다.
   return (
-    <div
-      className={cn(
-        'fixed inset-0 z-[60] flex justify-center bg-black/35',
-        isMobile ? 'items-end' : 'items-center p-4'
+    <SheetModal
+      open={open}
+      isMobile={isMobile}
+      label={t('signInTitle')}
+      onClose={close}
+      panelClassName={cn(
+        'text-center',
+        isMobile ? 'px-[22px] pb-[22px]' : 'w-full max-w-[384px] px-[26px] pb-[18px] pt-7',
       )}
-      onClick={close}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('signInTitle')}
-        onClick={(e) => e.stopPropagation()}
-        className={cn(
-          'w-full bg-card text-center shadow-[0_16px_48px_rgba(0,0,0,0.2)]',
-          isMobile ? 'rounded-t-[18px] px-[22px] pb-[22px] pt-2' : 'max-w-[384px] rounded-[18px] px-[26px] pb-[18px] pt-7'
-        )}
-      >
-        {isMobile && <div className="mx-auto mb-5 h-1 w-9 rounded-full bg-line2" />}
+      <div className={cn(isMobile && 'mt-3')}>
         <div className="mx-auto grid h-[46px] w-[46px] place-items-center rounded-xl bg-primary">
           <span className="h-[22px] w-[22px] rounded-md bg-white/90" />
         </div>
@@ -259,6 +251,6 @@ export function LoginModal() {
           {t('later')}
         </button>
       </div>
-    </div>
+    </SheetModal>
   );
 }

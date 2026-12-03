@@ -32,6 +32,7 @@ import {
   useTagFilter,
 } from '@/hooks/use-map';
 import { useDeepLinkSync } from '@/hooks/use-deep-link';
+import { resolveActivePanel } from '@/domain/map';
 import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useAuthStore } from '@/stores/auth-store';
@@ -152,13 +153,19 @@ export default function AppShell() {
     </div>
   );
 
-  // 장소 상세가 Sunrei 미리보기보다 우선한다.
-  // 그래서 미리보기 안에서 장소를 누르면 상세가 위에 열리고, 뒤로 가면 채널 화면이 아니라 미리보기로 돌아온다.
-  const detailPanel = activePlaceId ? (
-    <PlaceDetail key={activePlaceId} placeId={activePlaceId} />
-  ) : videoPreview ? (
-    <VideoPreviewPanel key={videoPreview.sunreiId} />
-  ) : null;
+  const activePanel = resolveActivePanel({
+    activePlaceId,
+    videoPreview,
+    mode,
+    selectedSourceIds,
+  });
+
+  const detailPanel =
+    activePanel.kind === 'place-detail' ? (
+      <PlaceDetail key={activePanel.placeId} placeId={activePanel.placeId} />
+    ) : activePanel.kind === 'video-preview' ? (
+      <VideoPreviewPanel key={activePanel.sunreiId} />
+    ) : null;
 
   const channelPanel =
     mode === 'source' && selectedSourceIds.length > 0 ? (

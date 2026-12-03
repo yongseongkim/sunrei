@@ -17,15 +17,15 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useReturnToList } from '@/lib/hooks/use-list-navigation';
 import { CreateSourceRequest, UpdateSourceRequest } from '@/api/admin';
+import { isLinkOutSource, SOURCE_TYPES } from '@/lib/source-types';
 
-type SourceFormProps = {
-  mode: 'create' | 'edit';
-  sourceId?: string;
-};
+type SourceFormProps =
+  | { mode: 'create' }
+  | { mode: 'edit'; sourceId: string };
 
-const TYPES: SourceFormValue['type'][] = ['YOUTUBE', 'INSTAGRAM', 'TV', 'ANIME', 'OTHER'];
-
-export default function SourceForm({ mode, sourceId }: SourceFormProps) {
+export default function SourceForm(props: SourceFormProps) {
+  const mode = props.mode;
+  const sourceId = props.mode === 'edit' ? props.sourceId : undefined;
   const returnToList = useReturnToList('/sources');
   const { data: source, isLoading } = useSource(sourceId || '');
   const createMutation = useCreateSource();
@@ -66,10 +66,10 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
   }, [source, reset]);
 
   const type = watch('type');
-  const linksOut = type === 'YOUTUBE' || type === 'INSTAGRAM';
+  const linksOut = isLinkOutSource(type);
 
   const onSubmit = (data: SourceFormValue) => {
-    const isLinkOut = data.type === 'YOUTUBE' || data.type === 'INSTAGRAM';
+    const isLinkOut = isLinkOutSource(data.type);
     const payload: CreateSourceRequest = {
       type: data.type,
       name: data.name.trim(),
@@ -132,7 +132,7 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
               <div className="space-y-2">
                 <Label>Type *</Label>
                 <div className="flex gap-2 flex-wrap">
-                  {TYPES.map((t) => (
+                  {SOURCE_TYPES.map((t) => (
                     <Button
                       key={t}
                       type="button"

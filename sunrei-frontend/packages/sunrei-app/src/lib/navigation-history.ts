@@ -1,4 +1,4 @@
-import type { Bounds, LatLng } from '@/hooks/use-map';
+import type { Bounds, LatLng, Snap, UiOverlay, VideoPreview } from '@/domain/map';
 
 export interface NavigationSnapshot {
   sourceIds: string[];
@@ -8,12 +8,12 @@ export interface NavigationSnapshot {
   streetViewOpen?: boolean;
   streetViewExpanded?: boolean;
   streetViewCamera?: { panoramaId: string; heading: number; pitch: number; zoom: number } | null;
-  preview: { sunreiId: string; returnTo: 'nearby' | 'source'; fromSearch?: boolean } | null;
+  preview: VideoPreview | null;
   searchOpen: boolean;
   searchQuery: string;
-  overlay: 'filters' | 'login' | null;
+  overlay: UiOverlay;
   sourceFromSearch: boolean;
-  mobileSnap: 'peek' | 'half' | 'full';
+  mobileSnap: Snap;
   scrollTop: number;
   map: {
     center: LatLng | null;
@@ -59,7 +59,7 @@ export function navigationFromUrl(url: URL, current: NavigationSnapshot): Naviga
     streetViewOpen: !!url.searchParams.get('place') && !!url.searchParams.get('spot') && url.searchParams.get('view') === 'streetview',
     streetViewExpanded: false,
     streetViewCamera: null,
-    preview: sunreiId ? { sunreiId, returnTo: sourceIds.length ? 'source' : 'nearby' } : null,
+    preview: sunreiId ? { sunreiId } : null,
     searchOpen: url.searchParams.has('search'),
     searchQuery: url.searchParams.get('search') ?? '',
     overlay: null,
