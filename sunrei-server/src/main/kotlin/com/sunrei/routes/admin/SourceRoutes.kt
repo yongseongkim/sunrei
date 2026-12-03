@@ -27,12 +27,6 @@ fun Route.adminSourceRoutes() {
             call.respond(result)
         }
 
-        get("/search") {
-            val sourceService: SourceService = call.injectSourceService()
-            val q = call.request.queryParameters["q"] ?: ""
-            call.respond(sourceService.search(q).map { it.toDTO() })
-        }
-
         get("/{id}") {
             val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]

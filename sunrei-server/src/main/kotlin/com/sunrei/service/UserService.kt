@@ -8,10 +8,7 @@ import com.sunrei.model.UserRole
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.serialization.json.Json
-import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.and
-import org.jetbrains.exposed.sql.deleteWhere
-import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.select
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
@@ -93,52 +90,6 @@ class UserService {
             it[OAuthProviderTable.accessToken] = accessToken
             it[OAuthProviderTable.refreshToken] = refreshToken
             it[OAuthProviderTable.expiresAt] = expiresAt
-        }
-    }
-
-    fun updateOAuthTokens(
-        provider: String,
-        providerUserId: String,
-        accessToken: String? = null,
-        refreshToken: String? = null,
-        expiresAt: Instant? = null
-    ) = transaction {
-        OAuthProviderTable.update({
-            (OAuthProviderTable.provider eq provider) and
-                    (OAuthProviderTable.providerUserId eq providerUserId)
-        }) {
-            it[OAuthProviderTable.accessToken] = accessToken
-            it[OAuthProviderTable.refreshToken] = refreshToken
-            it[OAuthProviderTable.expiresAt] = expiresAt
-            it[OAuthProviderTable.updatedAt] = Clock.System.now()
-        }
-    }
-
-    fun unlinkOAuthProvider(userId: String, provider: String): Boolean = transaction {
-        OAuthProviderTable.deleteWhere {
-            (OAuthProviderTable.userId eq userId) and
-                    (OAuthProviderTable.provider eq provider)
-        } > 0
-    }
-
-    fun getOAuthProviders(userId: String): List<Map<String, Any?>> = transaction {
-        OAuthProviderTable.select { OAuthProviderTable.userId eq userId }
-            .map {
-                mapOf(
-                    "provider" to it[OAuthProviderTable.provider],
-                    "providerUserId" to it[OAuthProviderTable.providerUserId],
-                    "providerData" to it[OAuthProviderTable.providerData]?.let { parseProviderData(it) },
-                    "expiresAt" to it[OAuthProviderTable.expiresAt],
-                    "createdAt" to it[OAuthProviderTable.createdAt]
-                )
-            }
-    }
-
-    private fun parseProviderData(jsonString: String): Map<String, String?> {
-        return try {
-            json.decodeFromString<Map<String, String?>>(jsonString)
-        } catch (e: Exception) {
-            emptyMap()
         }
     }
 

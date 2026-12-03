@@ -13,20 +13,12 @@ abstract class ULIDTable(name: String, private val idPrefix: String) : Table(nam
     override val primaryKey = PrimaryKey(id)
 
     fun generateId(): String = IdGenerator.generate(idPrefix)
-
-    fun <T : Table> T.autoGenerateId(insert: InsertStatement<Number>) {
-        if (insert[id].isNullOrEmpty()) {
-            insert[id] = generateId()
-        }
-    }
 }
 
 abstract class ULIDTimestampedTable(name: String, idPrefix: String) : ULIDTable(name, idPrefix) {
     val createdAt = timestamp("created_at").default(Clock.System.now())
     val updatedAt = timestamp("updated_at").default(Clock.System.now())
 }
-
-private fun String?.isNullOrEmpty(): Boolean = this == null || this.isEmpty()
 
 fun <T : ULIDTable> T.insertAndGetId(body: T.(InsertStatement<Number>) -> Unit): String {
     val generatedId = generateId()

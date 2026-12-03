@@ -1,7 +1,6 @@
 package com.sunrei.service
 
 import aws.sdk.kotlin.services.s3.S3Client
-import aws.sdk.kotlin.services.s3.model.DeleteObjectRequest
 import aws.sdk.kotlin.services.s3.model.PutObjectRequest
 import aws.smithy.kotlin.runtime.content.ByteStream
 import com.github.f4b6a3.ulid.UlidCreator
@@ -31,23 +30,6 @@ class S3Service(
             accessKeyId = config.accessKeyId
             secretAccessKey = config.secretAccessKey
         }
-    }
-
-    private fun generateObjectKey(originalName: String, suffix: String = ""): String {
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        val year = now.year
-        val month = now.monthNumber.toString().padStart(2, '0')
-        val ulid = UlidCreator.getUlid().toString().lowercase()
-
-        val extension = if (originalName.contains('.')) {
-            originalName.substringAfterLast('.').lowercase()
-        } else {
-            "jpg"
-        }
-
-        val suffixPart = if (suffix.isNotEmpty()) "_$suffix" else ""
-
-        return "$year/$month/$ulid$suffixPart.$extension"
     }
 
     private data class ImageVariant(
@@ -226,17 +208,6 @@ class S3Service(
         val fileName = url.substringAfterLast('/').substringBefore('?')
 
         return uploadImage(bytes, fileName)
-    }
-
-    suspend fun deleteImage(imageUrl: String) {
-        val objectKey = imageUrl.removePrefix(config.publicUrl).removePrefix("/")
-
-        val deleteObjectRequest = DeleteObjectRequest {
-            bucket = config.bucketName
-            key = objectKey
-        }
-
-        s3Client.deleteObject(deleteObjectRequest)
     }
 
     private data class ProcessedImage(

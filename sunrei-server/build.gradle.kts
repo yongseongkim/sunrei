@@ -23,10 +23,6 @@ application {
     mainClass = "com.sunrei.ApplicationKt"
 }
 
-kotlin {
-    jvmToolchain(21)
-}
-
 dependencies {
     implementation(libs.ktor.server.core)
     implementation(libs.ktor.server.netty)
@@ -38,20 +34,13 @@ dependencies {
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.server.di)
     implementation(libs.ktor.server.status.pages)
-    implementation(libs.ktor.server.config.yaml)
 
     implementation(libs.exposed.core)
-    implementation(libs.exposed.dao)
     implementation(libs.exposed.jdbc)
     implementation(libs.exposed.kotlin.datetime)
     implementation(libs.exposed.json)
     implementation(libs.postgresql)
     implementation(libs.hikaricp)
-    implementation("net.postgis:postgis-jdbc:2.5.1")
-
-    implementation(libs.flyway.core)
-    implementation(libs.flyway.database.postgresql)
-    runtimeOnly(libs.postgresql)
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.datetime)
@@ -60,7 +49,6 @@ dependencies {
     implementation(libs.java.jwt)
 
     implementation("com.google.api-client:google-api-client:2.7.0")
-    implementation("com.google.oauth-client:google-oauth-client:1.36.0")
     implementation("com.google.http-client:google-http-client-gson:1.45.0")
 
     implementation(libs.aws.s3)
@@ -73,6 +61,8 @@ dependencies {
 
     implementation(libs.logback.classic)
 
+    testImplementation(libs.flyway.core)
+    testImplementation(libs.flyway.database.postgresql)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.kotlin.test.junit)
     testImplementation(libs.testcontainers.postgresql)

@@ -1,10 +1,8 @@
 package com.sunrei.model
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties
 import kotlinx.serialization.Serializable
 
 @Serializable
-@JsonIgnoreProperties
 data class MultiSizeImage(
     val images: List<Image>
 ) {

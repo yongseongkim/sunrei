@@ -16,12 +16,8 @@ interface IAuthService {
 
     suspend fun authenticateWithOAuth(
         provider: OAuthProvider,
-        code: String? = null,
         idToken: String? = null,
-        accessToken: String? = null,
-        refreshToken: String? = null,
-        redirectUri: String? = null,
-        state: String? = null
+        accessToken: String? = null
     ): Pair<com.sunrei.model.User, Boolean>
 
     suspend fun findOrCreateOAuthUser(userInfo: OAuthUserInfo): Pair<com.sunrei.model.User, Boolean>
@@ -29,14 +25,6 @@ interface IAuthService {
     fun generateJWT(user: com.sunrei.model.User): String
 
     suspend fun getUserById(userId: String): com.sunrei.model.User?
-
-    suspend fun isAdminUser(userId: String): Boolean
-
-    suspend fun verifyGoogleToken(idToken: String): com.sunrei.auth.models.GoogleTokenInfo
-
-    suspend fun findOrCreateGoogleUser(
-        tokenInfo: com.sunrei.auth.models.GoogleTokenInfo
-    ): com.sunrei.model.User
 }
 
 class AuthService(
@@ -57,16 +45,9 @@ class AuthService(
 
     override suspend fun authenticateWithOAuth(
         provider: OAuthProvider,
-        code: String?,
         idToken: String?,
-        accessToken: String?,
-        refreshToken: String?,
-        redirectUri: String?,
-        state: String?
+        accessToken: String?
     ): Pair<com.sunrei.model.User, Boolean> {
-        val providerImpl = oAuthProviderFactory.getProvider(provider)
-            ?: throw IllegalArgumentException("Unsupported OAuth provider: $provider")
-
         if (accessToken != null && provider == OAuthProvider.GOOGLE) {
             val tokenInfo = OAuthTokenInfo(
                 accessToken = accessToken,
@@ -88,12 +69,6 @@ class AuthService(
                 provider = provider
             )
             val userInfo = verifyOAuthToken(tokenInfo)
-            return findOrCreateOAuthUser(userInfo)
-        }
-
-        if (code != null && redirectUri != null) {
-            val tokenInfo = providerImpl.exchangeCodeForTokens(code, redirectUri, state)
-            val userInfo = providerImpl.verifyToken(tokenInfo)
             return findOrCreateOAuthUser(userInfo)
         }
 
@@ -152,42 +127,5 @@ class AuthService(
 
     override suspend fun getUserById(userId: String): com.sunrei.model.User? {
         return authRepository.findById(userId)
-    }
-
-    override suspend fun isAdminUser(userId: String): Boolean {
-        return authRepository.isAdmin(userId)
-    }
-
-    override suspend fun verifyGoogleToken(idToken: String): com.sunrei.auth.models.GoogleTokenInfo {
-        val userInfo = verifyOAuthToken(
-            OAuthTokenInfo(
-                accessToken = null,
-                idToken = idToken,
-                refreshToken = null,
-                expiresIn = null,
-                provider = OAuthProvider.GOOGLE
-            )
-        )
-
-        return com.sunrei.auth.models.GoogleTokenInfo(
-            googleId = userInfo.providerId,
-            email = userInfo.email,
-            name = userInfo.name,
-            avatarUrl = userInfo.avatarUrl
-        )
-    }
-
-    override suspend fun findOrCreateGoogleUser(
-        tokenInfo: com.sunrei.auth.models.GoogleTokenInfo
-    ): com.sunrei.model.User {
-        val userInfo = OAuthUserInfo(
-            providerId = tokenInfo.googleId,
-            provider = OAuthProvider.GOOGLE,
-            email = tokenInfo.email,
-            name = tokenInfo.name,
-            avatarUrl = tokenInfo.avatarUrl
-        )
-
-        return findOrCreateOAuthUser(userInfo).first
     }
 }

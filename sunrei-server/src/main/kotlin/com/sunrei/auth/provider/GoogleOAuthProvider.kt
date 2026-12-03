@@ -9,10 +9,7 @@ import com.sunrei.auth.models.OAuthUserInfo
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.headers
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
-import io.ktor.http.formUrlEncode
 import io.ktor.server.config.ApplicationConfig
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -104,73 +101,6 @@ class GoogleOAuthProvider : IOAuthProvider {
             )
         } catch (e: Exception) {
             throw IllegalArgumentException("Invalid Google access token: ${e.message}", e)
-        }
-    }
-
-    override suspend fun exchangeCodeForTokens(
-        code: String,
-        redirectUri: String,
-        state: String?
-    ): OAuthTokenInfo {
-        val response = httpClient.post("https://oauth2.googleapis.com/token") {
-            headers {
-                append("Content-Type", "application/x-www-form-urlencoded")
-            }
-            setBody(
-                listOf(
-                    "client_id" to clientId,
-                    "client_secret" to clientSecret,
-                    "code" to code,
-                    "redirect_uri" to redirectUri,
-                    "grant_type" to "authorization_code"
-                ).formUrlEncode()
-            )
-        }
-
-        val responseBody = response.bodyAsText()
-        val json = Json { ignoreUnknownKeys = true }
-        val tokenData = json.decodeFromString<JsonObject>(responseBody)
-
-        return OAuthTokenInfo(
-            accessToken = tokenData["access_token"]?.jsonPrimitive?.content,
-            idToken = tokenData["id_token"]?.jsonPrimitive?.content,
-            refreshToken = tokenData["refresh_token"]?.jsonPrimitive?.content,
-            expiresIn = tokenData["expires_in"]?.jsonPrimitive?.content?.toLongOrNull(),
-            provider = OAuthProviderEnum.GOOGLE
-        )
-    }
-
-    override fun getAuthorizationUrl(
-        redirectUri: String,
-        scopes: List<String>,
-        state: String?
-    ): String {
-        val defaultScopes = listOf("openid", "email", "profile")
-        val finalScopes = (scopes + defaultScopes).distinct()
-
-        return buildString {
-            append("https://accounts.google.com/o/oauth2/v2/auth?")
-            append("client_id=$clientId")
-            append("&redirect_uri=$redirectUri")
-            append("&response_type=code")
-            append("&scope=${finalScopes.joinToString(" ")}")
-            append("&access_type=offline")
-            append("&prompt=consent")
-            if (state != null) {
-                append("&state=$state")
-            }
-        }
-    }
-
-    override suspend fun refreshAccessToken(refreshToken: String): OAuthTokenInfo {
-        throw NotImplementedError("Token refresh not implemented yet")
-    }
-
-    override suspend fun revokeTokens(accessToken: String): Boolean {
-        return try {
-            true
-        } catch (e: Exception) {
-            false
         }
     }
 }

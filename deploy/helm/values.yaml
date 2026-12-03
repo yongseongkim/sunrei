@@ -121,16 +121,6 @@ server:
           name: sunrei-secrets
           key: auth-jwt-secret
 
-# 템플릿에서 읽지 않는 값이다.
-# 공개 hostname과 Service 연결은 homelab-infra의 Cloudflare Tunnel 설정이 맡는다.
-cloudflare:
-  tunnel:
-    enabled: true
-    domains:
-      app: sunrei.com
-      admin: admin.sunrei.com
-      server: api.sunrei.com
-
 resources:
   admin:
     limits:

@@ -86,17 +86,6 @@ class SourceService(
             .firstOrNull()?.toSource()
     }
 
-    fun search(q: String): List<Source> = transaction {
-        val term = "%${q.lowercase()}%"
-        Sources.select {
-            (Sources.deletedAt.isNull()) and
-                ((Sources.name.lowerCase() like term) or
-                    (Sources.nameEn.lowerCase() like term) or
-                    (Sources.nameKo.lowerCase() like term))
-        }.orderBy(Sources.name to SortOrder.ASC)
-            .map { it.toSource() }
-    }
-
     fun create(request: CreateSourceRequest): Source = transaction {
         val id = Sources.insertAndGetId { stmt ->
             stmt[Sources.type] = request.type.name

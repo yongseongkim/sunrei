@@ -61,7 +61,7 @@ passed the full identity gate, use a targeted named lookup:
 uv run python .claude/scripts/youtube/geocode.py --query "<evidenced venue name>" --area "<city country>"
 ```
 
-The legacy `geocode.py <ID>`, `geocode_food_vendors.py` and description
+The legacy `geocode.py <ID>` and description
 helper's `geocode`/`all` modes do not enforce this gate. Use them only when every
 entry they would query already passed it. Numeric-prefix guards in those
 helpers can reject real names; retain the digits and use verified targeted

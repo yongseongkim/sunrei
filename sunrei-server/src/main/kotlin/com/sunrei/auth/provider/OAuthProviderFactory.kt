@@ -28,8 +28,4 @@ class OAuthProviderFactory(
     fun getProvider(provider: OAuthProviderEnum): IOAuthProvider? {
         return providers[provider]
     }
-
-    fun getAvailableProviders(): List<OAuthProviderEnum> {
-        return providers.keys.toList()
-    }
 }

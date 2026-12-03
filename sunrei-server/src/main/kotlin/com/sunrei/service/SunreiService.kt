@@ -118,13 +118,6 @@ class SunreiService(
         buildSunreiFromRow(row, source, spots)
     }
 
-    fun listBySource(sourceId: String): List<Sunrei> = transaction {
-        val rows = Sunreis.select {
-            (Sunreis.sourceId eq sourceId) and (Sunreis.deletedAt.isNull())
-        }.orderBy(Sunreis.createdAt to SortOrder.DESC).toList()
-        buildSunreiList(rows)
-    }
-
     fun getPublishedWithSpots(id: String, centerLat: Double? = null, centerLng: Double? = null): Sunrei? = transaction {
         val row = Sunreis.select {
             (Sunreis.id eq id) and (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull())

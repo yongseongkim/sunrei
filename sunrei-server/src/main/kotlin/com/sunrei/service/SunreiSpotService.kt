@@ -152,12 +152,6 @@ class SunreiSpotService {
         }
     }
 
-    // 호출하는 곳이 없고 항상 빈 목록을 돌려준다.
-    // 한 Sunrei의 spot은 SunreiService.getPublishedWithSpots로 읽는다.
-    fun listPublishedBySunrei(sunreiId: String): List<SunreiSpot> {
-        return emptyList()
-    }
-
     fun listPublishedSpotsByPlace(placeId: String): List<SunreiSpot> = transaction {
         val rows = (SunreiSpots innerJoin Places innerJoin Sunreis)
             .select {

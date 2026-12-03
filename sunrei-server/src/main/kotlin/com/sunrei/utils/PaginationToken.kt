@@ -13,46 +13,32 @@ class PaginationToken(private val secret: String) {
         .withIssuer(ISSUER)
         .build()
     
-    fun createToken(
-        offset: Int, 
-        size: Int, 
-        additionalData: Map<String, String> = emptyMap()
-    ): String {
-        val builder = JWT.create()
+    fun createToken(offset: Int, size: Int): String {
+        return JWT.create()
             .withIssuer(ISSUER)
             .withClaim("offset", offset)
             .withClaim("size", size)
             .withExpiresAt(Instant.now().plus(1, ChronoUnit.HOURS))
-            
-        additionalData.forEach { (key, value) ->
-            builder.withClaim(key, value)
-        }
-        
-        return builder.sign(algorithm)
+            .sign(algorithm)
     }
-    
+
     fun decodeToken(token: String?): TokenData? {
         if (token == null) return null
-        
+
         return try {
             val decodedJWT = verifier.verify(token)
-            
+
             val offset = decodedJWT.getClaim("offset").asInt() ?: return null
             val size = decodedJWT.getClaim("size").asInt() ?: return null
-            
-            val additionalData = decodedJWT.claims
-                .filterKeys { it !in setOf("offset", "size", "iss", "exp") }
-                .mapValues { it.value.asString() ?: "" }
-                .filterValues { it.isNotEmpty() }
-            
-            TokenData(offset, size, additionalData)
+
+            TokenData(offset, size)
         } catch (e: JWTVerificationException) {
             null
         } catch (e: Exception) {
             null
         }
     }
-    
+
     fun createNextPageToken(currentOffset: Int, size: Int, totalElements: Int): String? {
         val nextOffset = currentOffset + size
         return if (nextOffset < totalElements) {
@@ -61,15 +47,10 @@ class PaginationToken(private val secret: String) {
             null
         }
     }
-    
-    fun isValid(token: String?): Boolean {
-        return decodeToken(token) != null
-    }
-    
+
     data class TokenData(
         val offset: Int,
-        val size: Int,
-        val additionalData: Map<String, String> = emptyMap()
+        val size: Int
     )
     
     companion object {

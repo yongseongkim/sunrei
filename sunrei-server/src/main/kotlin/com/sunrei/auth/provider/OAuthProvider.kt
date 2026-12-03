@@ -12,20 +12,4 @@ interface IOAuthProvider {
     fun initialize(config: ApplicationConfig, httpClient: HttpClient)
 
     suspend fun verifyToken(tokenInfo: OAuthTokenInfo): OAuthUserInfo
-
-    suspend fun exchangeCodeForTokens(
-        code: String,
-        redirectUri: String,
-        state: String? = null
-    ): OAuthTokenInfo
-
-    fun getAuthorizationUrl(
-        redirectUri: String,
-        scopes: List<String>,
-        state: String? = null
-    ): String
-
-    suspend fun refreshAccessToken(refreshToken: String): OAuthTokenInfo
-
-    suspend fun revokeTokens(accessToken: String): Boolean
 }
