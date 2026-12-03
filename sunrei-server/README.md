@@ -1,7 +1,6 @@
 # Sunrei Server
 
 Sunrei의 공개 API, 어드민 API, 로그인 API를 제공하는 Kotlin 서버다.
-제품과 도메인 설명은 루트 `README.md`와 `AGENTS.md`에 있다.
 
 ## 기술 스택
 
