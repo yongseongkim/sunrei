@@ -1,5 +1,7 @@
 package com.sunrei.database
 
+import com.sunrei.utils.IdPrefix
+
 import com.sunrei.model.MultiSizeImage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -52,7 +54,7 @@ object InstagramPosts : Table("instagram_post") {
     override val primaryKey = PrimaryKey(id)
 }
 
-object InstagramPostTexts : ULIDTable("instagram_post_text", "IT") {
+object InstagramPostTexts : ULIDTable("instagram_post_text", IdPrefix.INSTAGRAM_TEXT) {
     val postId = varchar("post_id", 32).references(InstagramPosts.id)
     val kind = varchar("kind", 16)
     val language = varchar("language", 16).nullable()
@@ -62,7 +64,7 @@ object InstagramPostTexts : ULIDTable("instagram_post_text", "IT") {
     val createdAt = timestamp("created_at")
 }
 
-object InstagramExtractionRuns : ULIDTable("instagram_extraction_run", "IR") {
+object InstagramExtractionRuns : ULIDTable("instagram_extraction_run", IdPrefix.INSTAGRAM_RUN) {
     val postId = varchar("post_id", 32).references(InstagramPosts.id)
     val batchId = varchar("batch_id", 32).nullable()
     val agent = varchar("agent", 32)
@@ -79,7 +81,7 @@ object InstagramExtractionRuns : ULIDTable("instagram_extraction_run", "IR") {
     val createdAt = timestamp("created_at")
 }
 
-object InstagramExtractedPlaces : ULIDTable("instagram_extracted_place", "IP") {
+object InstagramExtractedPlaces : ULIDTable("instagram_extracted_place", IdPrefix.INSTAGRAM_PLACE) {
     val runId = varchar("run_id", 32).references(InstagramExtractionRuns.id)
     val postId = varchar("post_id", 32).references(InstagramPosts.id)
     val name = varchar("name", 255)
@@ -106,7 +108,7 @@ object InstagramExtractedPlaces : ULIDTable("instagram_extracted_place", "IP") {
     val updatedAt = timestamp("updated_at")
 }
 
-object InstagramPostAttempts : ULIDTable("instagram_post_attempt", "IA") {
+object InstagramPostAttempts : ULIDTable("instagram_post_attempt", IdPrefix.INSTAGRAM_ATTEMPT) {
     val postId = varchar("post_id", 32).references(InstagramPosts.id)
     val stage = varchar("stage", 64)
     val error = text("error")

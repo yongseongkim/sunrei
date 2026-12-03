@@ -35,7 +35,7 @@ function GoogleG({ size = 18 }: { size?: number }) {
 }
 
 /**
- * token client가 주는 값은 ID token이 아니라 access token이지만 서버 계약에 맞춰 idToken 필드에 담아 보낸다.
+ * GIS token client로 받은 Google access token을 서버에 전달해 세션을 발급한다.
  * 서버는 이 값으로 Google userinfo를 조회한다.
  */
 export function useGoogleLogin(onSuccess?: () => void) {
@@ -64,7 +64,7 @@ export function useGoogleLogin(onSuccess?: () => void) {
           if (resp.access_token) {
             try {
               const r = await axios.post(`${config.api.baseUrl}/api/auth/google`, {
-                idToken: resp.access_token,
+                accessToken: resp.access_token,
               });
               setSession(r.data.user, r.data.token);
               onSuccess?.();

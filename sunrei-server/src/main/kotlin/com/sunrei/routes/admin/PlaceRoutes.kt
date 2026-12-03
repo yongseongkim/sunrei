@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectPlaceService
 import com.sunrei.generated.dto.admin.UpdatePlaceRequest
 import com.sunrei.routes.admin.converter.toDTO
 import com.sunrei.service.PlaceService
@@ -18,10 +17,9 @@ import io.ktor.server.routing.route
 
 private val placePatchJson = Json { ignoreUnknownKeys = true }
 
-fun Route.adminPlaceRoutes() {
+fun Route.adminPlaceRoutes(placeService: PlaceService) {
     route("/places") {
         get {
-            val placeService: PlaceService = call.injectPlaceService()
             val q = call.request.queryParameters["q"]
             val nextToken = call.request.queryParameters["nextToken"]
             val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20
@@ -31,7 +29,6 @@ fun Route.adminPlaceRoutes() {
         }
 
         patch("/{id}") {
-            val placeService: PlaceService = call.injectPlaceService()
             val id = call.parameters["id"]
                 ?: return@patch call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 

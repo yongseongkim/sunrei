@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectS3Service
 import com.sunrei.generated.dto.admin.ImageDTO
 import com.sunrei.generated.dto.admin.MultiSizeImageDTO
 import com.sunrei.generated.dto.admin.UploadImageFromUrlRequest
@@ -11,7 +10,6 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.PartData
 import io.ktor.http.content.forEachPart
-import io.ktor.server.application.call
 import io.ktor.server.request.receive
 import io.ktor.server.request.receiveMultipart
 import io.ktor.server.response.respond
@@ -21,10 +19,9 @@ import io.ktor.server.routing.route
 import io.ktor.utils.io.readRemaining
 import kotlinx.io.readByteArray
 
-fun Route.imageRoutes() {
+fun Route.imageRoutes(s3Service: S3Service) {
     route("/images") {
         post("/upload") {
-            val s3Service: S3Service = call.injectS3Service()
             val multipart = call.receiveMultipart()
             var uploadedFile: PartData.FileItem? = null
 
@@ -82,7 +79,6 @@ fun Route.imageRoutes() {
         }
 
         post("/upload-url") {
-            val s3Service: S3Service = call.injectS3Service()
             val request = call.receive<UploadImageFromUrlRequest>()
 
             if (request.url.isBlank()) {

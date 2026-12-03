@@ -19,17 +19,8 @@ data class OAuthUserInfo(
 )
 
 @Serializable
-data class OAuthTokenInfo(
-    val accessToken: String?,
-    val idToken: String?,
-    val refreshToken: String?,
-    val expiresIn: Long?,
-    val provider: OAuthProvider
-)
-
-@Serializable
 data class GoogleAuthRequest(
-    val idToken: String
+    val accessToken: String
 )
 
 @Serializable

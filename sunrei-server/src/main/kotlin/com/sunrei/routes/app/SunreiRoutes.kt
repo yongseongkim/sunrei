@@ -1,6 +1,5 @@
 package com.sunrei.routes.app
 
-import com.sunrei.di.injectSunreiService
 import com.sunrei.generated.dto.app.GetSunreiResult
 import com.sunrei.routes.app.converter.toDTO
 import com.sunrei.service.SunreiService
@@ -10,10 +9,9 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.sunreiRoutes() {
+fun Route.sunreiRoutes(sunreiService: SunreiService) {
     route("/sunreis") {
         get("/{id}") {
-            val sunreiService: SunreiService = call.injectSunreiService()
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id"))
 

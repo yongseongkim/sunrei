@@ -1,9 +1,11 @@
 package com.sunrei.database
 
+import com.sunrei.utils.IdPrefix
+
 import org.jetbrains.exposed.sql.Column
 import org.jetbrains.exposed.sql.kotlin.datetime.timestamp
 
-object Places : ULIDTimestampedTable("place", "P") {
+object Places : ULIDTimestampedTable("place", IdPrefix.PLACE) {
     val category = varchar("category", 32).default("OTHER")
     val name = varchar("name", 128)
     val address = varchar("address", 255)

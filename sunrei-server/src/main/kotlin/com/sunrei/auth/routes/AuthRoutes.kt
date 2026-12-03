@@ -3,8 +3,7 @@ package com.sunrei.auth.routes
 import com.sunrei.auth.models.AuthErrorResponse
 import com.sunrei.auth.models.GoogleAuthRequest
 import com.sunrei.auth.models.GoogleAuthResponse
-import com.sunrei.auth.service.IAuthService
-import com.sunrei.di.injectAuthService
+import com.sunrei.auth.service.AuthService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.log
 import io.ktor.server.auth.authenticate
@@ -16,19 +15,13 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
-import com.sunrei.auth.models.OAuthProvider as OAuthProviderEnum
 
-fun Route.authRoutes() {
+fun Route.authRoutes(authService: AuthService) {
     route("/api/auth") {
         post("/google") {
-            val authService: IAuthService = call.injectAuthService()
             try {
                 val request = call.receive<GoogleAuthRequest>()
-                // 공개 앱과 어드민 모두 이름과 달리 idToken 필드에 Google access token을 담아 보낸다.
-                val (user, _) = authService.authenticateWithOAuth(
-                    provider = OAuthProviderEnum.GOOGLE,
-                    accessToken = request.idToken
-                )
+                val (user, _) = authService.authenticateWithGoogle(request.accessToken)
                 val jwtToken = authService.generateJWT(user)
 
                 call.respond(
@@ -43,7 +36,7 @@ fun Route.authRoutes() {
                     HttpStatusCode.Unauthorized,
                     AuthErrorResponse(
                         error = "invalid_token",
-                        message = e.message ?: "Invalid Google ID token"
+                        message = e.message ?: "Invalid Google access token"
                     )
                 )
             } catch (e: Exception) {
@@ -60,7 +53,6 @@ fun Route.authRoutes() {
 
         authenticate("jwt") {
             get("/me") {
-                val authService: IAuthService = call.injectAuthService()
                 try {
                     val principal = call.authentication.principal<JWTPrincipal>()
                         ?: return@get call.respond(

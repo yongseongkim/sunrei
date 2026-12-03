@@ -32,7 +32,6 @@ dependencies {
     implementation(libs.ktor.server.call.logging)
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
-    implementation(libs.ktor.server.di)
     implementation(libs.ktor.server.status.pages)
 
     implementation(libs.exposed.core)
@@ -68,14 +67,17 @@ dependencies {
     testImplementation(libs.testcontainers.postgresql)
 }
 
+val generatedAppDir = layout.buildDirectory.dir("generated-app")
+val generatedAdminDir = layout.buildDirectory.dir("generated-admin")
+
 tasks.register<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("generateAppApi") {
     generatorName.set("kotlin")
     inputSpec.set("$rootDir/../sunrei-api/app-api-spec.yaml")
-    outputDir.set("$buildDir/generated-app")
+    outputDir.set(generatedAppDir.map { it.asFile.absolutePath })
     apiPackage.set("com.sunrei.generated.api.app")
     modelPackage.set("com.sunrei.generated.dto.app")
     // 명세에서 지운 schema의 DTO가 남지 않도록 생성하기 전에 출력 폴더를 비운다.
-    doFirst { delete("$buildDir/generated-app") }
+    doFirst { delete(generatedAppDir) }
     configOptions.set(
         mapOf(
             "dateLibrary" to "kotlinx-datetime",
@@ -101,10 +103,10 @@ tasks.register<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("gen
 tasks.register<org.openapitools.generator.gradle.plugin.tasks.GenerateTask>("generateAdminApi") {
     generatorName.set("kotlin")
     inputSpec.set("$rootDir/../sunrei-api/admin-api-spec.yaml")
-    outputDir.set("$buildDir/generated-admin")
+    outputDir.set(generatedAdminDir.map { it.asFile.absolutePath })
     apiPackage.set("com.sunrei.generated.api.admin")
     modelPackage.set("com.sunrei.generated.dto.admin")
-    doFirst { delete("$buildDir/generated-admin") }
+    doFirst { delete(generatedAdminDir) }
     configOptions.set(
         mapOf(
             "dateLibrary" to "kotlinx-datetime",
@@ -146,19 +148,22 @@ kotlin {
 
     sourceSets {
         main {
-            kotlin.srcDir("$buildDir/generated-app/src/main/kotlin")
-            kotlin.srcDir("$buildDir/generated-admin/src/main/kotlin")
+            kotlin.srcDir(generatedAppDir.map { it.dir("src/main/kotlin") })
+            kotlin.srcDir(generatedAdminDir.map { it.dir("src/main/kotlin") })
         }
     }
 }
 
 tasks.compileKotlin {
     dependsOn(tasks.named("generateProtocols"))
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
 }
 
 tasks.clean {
-    delete("$buildDir/generated-app")
-    delete("$buildDir/generated-admin")
+    delete(generatedAppDir)
+    delete(generatedAdminDir)
 }
 
 flyway {
@@ -170,7 +175,7 @@ flyway {
     schemas = arrayOf("public")
     locations = arrayOf("filesystem:src/main/resources/db/migration")
     cleanDisabled = false
-    baselineOnMigrate = true
+    baselineOnMigrate = false
     validateMigrationNaming = true
 }
 

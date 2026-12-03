@@ -3,11 +3,10 @@ package com.sunrei.service
 import com.sunrei.TestDatabase
 import com.sunrei.auth.models.OAuthProvider
 import com.sunrei.auth.models.OAuthUserInfo
-import com.sunrei.auth.provider.OAuthProviderFactory
+import com.sunrei.auth.provider.GoogleOAuthProvider
 import com.sunrei.auth.routes.authRoutes
-import com.sunrei.auth.service.AuthRepository
+import com.sunrei.auth.service.AuthConfig
 import com.sunrei.auth.service.AuthService
-import com.sunrei.di.ServiceLocator
 import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.CreateSunreiSpotInline
@@ -284,16 +283,10 @@ class ServerBugsRegressionTest {
 
     @Test
     fun `AuthService findOrCreateOAuthUser returns updated user profile`() = runBlocking {
-        val config = MapApplicationConfig(
-            "auth.jwt.secret" to "test-jwt-secret",
-            "auth.jwt.issuer" to "sunrei",
-            "auth.jwt.expiration" to "7",
-            "auth.oauth.google.clientId" to "cid",
-            "auth.oauth.google.clientSecret" to "csec"
-        )
+        val authConfig = AuthConfig(jwtSecret = "test-jwt-secret", jwtIssuer = "sunrei", jwtExpirationDays = 7)
         val client = HttpClient(CIO)
         try {
-            val authService = AuthService(config, AuthRepository(userService), OAuthProviderFactory(config, client))
+            val authService = AuthService(authConfig, userService, GoogleOAuthProvider("cid", client))
             val (created, isNew1) = authService.findOrCreateOAuthUser(
                 OAuthUserInfo("g1", OAuthProvider.GOOGLE, "a@example.com", "Old Name", null)
             )
@@ -315,15 +308,11 @@ class ServerBugsRegressionTest {
         val config = MapApplicationConfig(
             "auth.jwt.secret" to "test-jwt-secret",
             "auth.jwt.issuer" to "sunrei",
-            "auth.jwt.expiration" to "7",
-            "auth.oauth.google.clientId" to "cid",
-            "auth.oauth.google.clientSecret" to "csec"
+            "auth.jwt.expiration" to "7"
         )
+        val authConfig = AuthConfig(jwtSecret = "test-jwt-secret", jwtIssuer = "sunrei", jwtExpirationDays = 7)
         val httpClient = HttpClient(CIO)
-        val authService = AuthService(config, AuthRepository(userService), OAuthProviderFactory(config, httpClient))
-        ServiceLocator.authService = authService
-        ServiceLocator.placeService = placeService
-        ServiceLocator.sunreiSpotService = spotService
+        val authService = AuthService(authConfig, userService, GoogleOAuthProvider("cid", httpClient))
 
         val user = userService.create("me@example.com", "Me")
         val jwt = authService.generateJWT(user)
@@ -338,8 +327,8 @@ class ServerBugsRegressionTest {
             install(ContentNegotiation) { json() }
             configureAuthentication(config)
             routing {
-                authRoutes()
-                placeRoutes()
+                authRoutes(authService)
+                placeRoutes(placeService, spotService)
             }
         }
 

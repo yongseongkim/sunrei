@@ -3,7 +3,6 @@ package com.sunrei.service
 import com.sunrei.TestDatabase
 import com.sunrei.generated.dto.admin.*
 import com.sunrei.model.PlaceCategory as ModelCategory
-import com.sunrei.di.ServiceLocator
 import com.sunrei.routes.admin.adminPlaceRoutes
 import com.sunrei.routes.admin.adminSunreiRoutes
 import io.ktor.client.request.*
@@ -130,11 +129,9 @@ class StreetViewServiceTest {
     }
     @Test fun `HTTP contract rejects malformed fields preserves partial category and returns revision conflicts`() = testApplication {
         val sunrei = create(); val spot = sunrei.spots.single()
-        ServiceLocator.placeService = places
-        ServiceLocator.sunreiService = sunreis
         application {
             install(ContentNegotiation) { json() }
-            routing { route("/admin") { adminSunreiRoutes(); adminPlaceRoutes() } }
+            routing { route("/admin") { adminSunreiRoutes(sunreis, views); adminPlaceRoutes(places) } }
         }
         val path = "/admin/sunreis/${sunrei.id}/spots/${spot.id}/street-view"
         val initial = client.get(path)

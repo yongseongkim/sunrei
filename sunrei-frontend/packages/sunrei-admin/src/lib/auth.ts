@@ -19,10 +19,10 @@ export class AdminForbiddenError extends Error {
 }
 
 export const auth = {
-  async loginWithGoogle(idToken: string): Promise<User> {
+  async loginWithGoogle(accessToken: string): Promise<User> {
     const response = await axios.post<{ token: string; user: User }>(
       `${config.api.baseUrl}/api/auth/google`,
-      { idToken },
+      { accessToken },
     );
 
     const user = response.data.user;

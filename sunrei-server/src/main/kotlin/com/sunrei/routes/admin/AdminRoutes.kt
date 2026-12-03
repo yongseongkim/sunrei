@@ -1,25 +1,24 @@
 package com.sunrei.routes.admin
 
-import io.ktor.http.HttpStatusCode
-import io.ktor.server.application.call
+import com.sunrei.di.AppServices
 import io.ktor.server.response.respondRedirect
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.adminRoutes() {
+fun Route.adminRoutes(services: AppServices) {
     route("/admin") {
         get {
             call.respondRedirect("/admin/sunreis", permanent = false)
         }
 
-        adminSourceRoutes()
-        adminSunreiRoutes()
-        adminPlaceRoutes()
-        adminTagRoutes()
-        adminYoutubeRoutes()
-        adminInstagramRoutes()
-        imageRoutes()
-        resourceRoutes()
+        adminSourceRoutes(services.sourceService)
+        adminSunreiRoutes(services.sunreiService, services.streetViewService)
+        adminPlaceRoutes(services.placeService)
+        adminTagRoutes(services.tagService)
+        adminYoutubeRoutes(services.youtubeService)
+        adminInstagramRoutes(services.instagramService)
+        imageRoutes(services.s3Service)
+        resourceRoutes(services.youtubeService)
     }
 }

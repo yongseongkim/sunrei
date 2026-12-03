@@ -1,11 +1,13 @@
 package com.sunrei.database
 
+import com.sunrei.utils.IdPrefix
+
 import com.sunrei.model.MultiSizeImage
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.json.json
 import org.jetbrains.exposed.sql.kotlin.datetime.timestamp
 
-object Sources : ULIDTimestampedTable("source", "SRC") {
+object Sources : ULIDTimestampedTable("source", IdPrefix.SOURCE) {
     val type = varchar("type", 16)
         .check { it inList(listOf("YOUTUBE", "INSTAGRAM", "TV", "ANIME", "OTHER")) }
     val name = varchar("name", 255)

@@ -8,12 +8,12 @@ import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.ListSourcesResult
 import com.sunrei.generated.dto.admin.UpdateSourceRequest
 import com.sunrei.generated.dto.app.SourceDTO
-import com.sunrei.generated.dto.app.SourceType as AppSourceType
 import com.sunrei.generated.dto.app.SunreiSummaryDTO
 import com.sunrei.model.Source
 import com.sunrei.model.SourceType
 import com.sunrei.routes.admin.converter.toModel
 import com.sunrei.routes.admin.converter.toRowDTO
+import com.sunrei.routes.app.converter.toDtoType
 import com.sunrei.utils.PaginationToken
 import kotlinx.datetime.Clock
 import org.jetbrains.exposed.sql.ResultRow
@@ -196,7 +196,7 @@ class SourceService(
 
         val sourceDto = SourceDTO(
             id = sourceRow[Sources.id],
-            type = AppSourceType.valueOf(sourceType.name),
+            type = sourceType.toDtoType(),
             name = sourceName,
             nameEn = sourceRow[Sources.nameEn],
             nameKo = sourceRow[Sources.nameKo],
@@ -215,7 +215,7 @@ class SourceService(
                 id = sid,
                 sourceId = id,
                 sourceName = sourceName,
-                sourceType = AppSourceType.valueOf(sourceType.name),
+                sourceType = sourceType.toDtoType(),
                 title = row[Sunreis.title],
                 summary = row[Sunreis.summary],
                 link = row[Sunreis.link],
@@ -294,7 +294,7 @@ class SourceService(
         val st = SourceType.valueOf(this[Sources.type])
         return SourceDTO(
             id = id,
-            type = AppSourceType.valueOf(st.name),
+            type = st.toDtoType(),
             name = this[Sources.name],
             nameEn = this[Sources.nameEn],
             nameKo = this[Sources.nameKo],

@@ -146,11 +146,6 @@ export interface ImageDTO {
     'width'?: number;
     'height'?: number;
 }
-export interface ImageInput {
-    'url': string;
-    'width'?: number;
-    'height'?: number;
-}
 export interface InstagramAccountDTO {
     /**
      * Instagram user ID
@@ -507,20 +502,6 @@ export interface ListYoutubeVideosResult {
     'totalSize': number;
     'totalElements': number;
     'nextToken'?: string | null;
-}
-export interface LoginRequest {
-    'username': string;
-    'password': string;
-}
-export interface LoginResponse {
-    'token': string;
-    'expiresIn': number;
-    'user': LoginResponseUser;
-}
-export interface LoginResponseUser {
-    'id': string;
-    'username': string;
-    'role': string;
 }
 export interface MultiSizeImageDTO {
     'images': Array<ImageDTO>;
@@ -2536,42 +2517,6 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
-         * 
-         * @summary Admin login
-         * @param {LoginRequest} loginRequest 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        login: async (loginRequest: LoginRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
-            // verify required parameter 'loginRequest' is not null or undefined
-            assertParamExists('login', 'loginRequest', loginRequest)
-            const localVarPath = `/admin/auth/login`;
-            // use dummy base URL string because the URL constructor only accepts absolute URLs.
-            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
-            let baseOptions;
-            if (configuration) {
-                baseOptions = configuration.baseOptions;
-            }
-
-            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
-            const localVarHeaderParameter = {} as any;
-            const localVarQueryParameter = {} as any;
-
-
-    
-            localVarHeaderParameter['Content-Type'] = 'application/json';
-
-            setSearchParams(localVarUrlObj, localVarQueryParameter);
-            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
-            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
-            localVarRequestOptions.data = serializeDataIfNeeded(loginRequest, localVarRequestOptions, configuration)
-
-            return {
-                url: toPathString(localVarUrlObj),
-                options: localVarRequestOptions,
-            };
-        },
-        /**
          * APPROVED creates a SunreiSpot in the account\'s Sunrei that links to the post. REJECTED and PENDING only change the review status; SUPERSEDED is set only by the server. When no candidate of the post remains pending, a REVIEW_PENDING post becomes COMPLETED. 
          * @summary Review an extracted place
          * @param {string} id 
@@ -3757,19 +3702,6 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
-         * 
-         * @summary Admin login
-         * @param {LoginRequest} loginRequest 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        async login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<LoginResponse>> {
-            const localVarAxiosArgs = await localVarAxiosParamCreator.login(loginRequest, options);
-            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
-            const localVarOperationServerBasePath = operationServerMap['DefaultApi.login']?.[localVarOperationServerIndex]?.url;
-            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
-        },
-        /**
          * APPROVED creates a SunreiSpot in the account\'s Sunrei that links to the post. REJECTED and PENDING only change the review status; SUPERSEDED is set only by the server. When no candidate of the post remains pending, a REVIEW_PENDING post becomes COMPLETED. 
          * @summary Review an extracted place
          * @param {string} id 
@@ -4355,16 +4287,6 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.listYoutubeVideos(playlistId, status, nextToken, size, options).then((request) => request(axios, basePath));
         },
         /**
-         * 
-         * @summary Admin login
-         * @param {LoginRequest} loginRequest 
-         * @param {*} [options] Override http request option.
-         * @throws {RequiredError}
-         */
-        login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig): AxiosPromise<LoginResponse> {
-            return localVarFp.login(loginRequest, options).then((request) => request(axios, basePath));
-        },
-        /**
          * APPROVED creates a SunreiSpot in the account\'s Sunrei that links to the post. REJECTED and PENDING only change the review status; SUPERSEDED is set only by the server. When no candidate of the post remains pending, a REVIEW_PENDING post becomes COMPLETED. 
          * @summary Review an extracted place
          * @param {string} id 
@@ -4925,17 +4847,6 @@ export class DefaultApi extends BaseAPI {
      */
     public listYoutubeVideos(playlistId?: string, status?: YoutubeVideoStatus, nextToken?: string, size?: number, options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listYoutubeVideos(playlistId, status, nextToken, size, options).then((request) => request(this.axios, this.basePath));
-    }
-
-    /**
-     * 
-     * @summary Admin login
-     * @param {LoginRequest} loginRequest 
-     * @param {*} [options] Override http request option.
-     * @throws {RequiredError}
-     */
-    public login(loginRequest: LoginRequest, options?: RawAxiosRequestConfig) {
-        return DefaultApiFp(this.configuration).login(loginRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

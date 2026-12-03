@@ -1,8 +1,7 @@
 package com.sunrei
 
 import com.sunrei.config.DatabaseConfig
-import com.sunrei.di.ServiceLocator
-import com.sunrei.di.configureDI
+import com.sunrei.di.buildAppServices
 import com.sunrei.plugins.configureAuthentication
 import com.sunrei.plugins.configureStatusPages
 import com.typesafe.config.ConfigFactory
@@ -21,7 +20,6 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
-import io.ktor.server.plugins.di.DI
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 
@@ -54,14 +52,11 @@ fun Application.module() {
     val isDevelopment = config.propertyOrNull("ktor.deployment.watch")?.getList()?.isNotEmpty() == true
 
     val dataSource = DatabaseConfig.init(config)
-
-    install(DI)
-    configureDI()
+    val services = buildAppServices(config)
     configureStatusPages()
 
     monitor.subscribe(ApplicationStopped) {
-        runCatching { ServiceLocator.s3Service.close() }
-        runCatching { ServiceLocator.httpClient.value.close() }
+        services.close()
         runCatching { dataSource.close() }
     }
 
@@ -117,5 +112,5 @@ fun Application.module() {
 
     configureAuthentication(config)
 
-    configureRouting()
+    configureRouting(services)
 }

@@ -26,6 +26,37 @@ import { BASE_PATH, COLLECTION_FORMATS, BaseAPI, RequiredError, operationServerM
 /**
  * 
  * @export
+ * @interface AuthUserDTO
+ */
+export interface AuthUserDTO {
+    /**
+     * 
+     * @type {string}
+     * @memberof AuthUserDTO
+     */
+    'id': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof AuthUserDTO
+     */
+    'email': string;
+    /**
+     * 
+     * @type {string}
+     * @memberof AuthUserDTO
+     */
+    'name'?: string | null;
+    /**
+     * 
+     * @type {string}
+     * @memberof AuthUserDTO
+     */
+    'role': string;
+}
+/**
+ * 
+ * @export
  * @interface BoundsDTO
  */
 export interface BoundsDTO {
@@ -116,6 +147,38 @@ export interface GetSunreiResult {
      * @memberof GetSunreiResult
      */
     'sunrei': SunreiDTO;
+}
+/**
+ * 
+ * @export
+ * @interface GoogleAuthRequest
+ */
+export interface GoogleAuthRequest {
+    /**
+     * 
+     * @type {string}
+     * @memberof GoogleAuthRequest
+     */
+    'accessToken': string;
+}
+/**
+ * 
+ * @export
+ * @interface GoogleAuthResponse
+ */
+export interface GoogleAuthResponse {
+    /**
+     * 
+     * @type {string}
+     * @memberof GoogleAuthResponse
+     */
+    'token': string;
+    /**
+     * 
+     * @type {AuthUserDTO}
+     * @memberof GoogleAuthResponse
+     */
+    'user': AuthUserDTO;
 }
 /**
  * 
@@ -869,6 +932,36 @@ export interface TagDTO {
 export const DefaultApiAxiosParamCreator = function (configuration?: Configuration) {
     return {
         /**
+         * 
+         * @summary Get the authenticated user profile
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getCurrentUser: async (options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            const localVarPath = `/api/auth/me`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'GET', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Nearby mode requires viewport bounds (swLat,swLng,neLat,neLng); centerLat/centerLng is the map-view center used as the distance/sort anchor (computed from bounds center if absent). Source mode is selected by passing sourceIds (comma-separated); it is global (no viewport bound), returns every place featured by the selected source(s), nearest-to-center. If sourceIds is present, source mode wins; otherwise bounds select nearby mode. No tag filtering here — tags are filtered client-side. 
          * @summary List places for the map (nearby or source mode)
          * @param {number} [swLat] 
@@ -1161,6 +1254,42 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
             };
         },
         /**
+         * 
+         * @summary Sign in with a Google OAuth access token
+         * @param {GoogleAuthRequest} googleAuthRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        loginWithGoogle: async (googleAuthRequest: GoogleAuthRequest, options: RawAxiosRequestConfig = {}): Promise<RequestArgs> => {
+            // verify required parameter 'googleAuthRequest' is not null or undefined
+            assertParamExists('loginWithGoogle', 'googleAuthRequest', googleAuthRequest)
+            const localVarPath = `/api/auth/google`;
+            // use dummy base URL string because the URL constructor only accepts absolute URLs.
+            const localVarUrlObj = new URL(localVarPath, DUMMY_BASE_URL);
+            let baseOptions;
+            if (configuration) {
+                baseOptions = configuration.baseOptions;
+            }
+
+            const localVarRequestOptions = { method: 'POST', ...baseOptions, ...options};
+            const localVarHeaderParameter = {} as any;
+            const localVarQueryParameter = {} as any;
+
+
+    
+            localVarHeaderParameter['Content-Type'] = 'application/json';
+
+            setSearchParams(localVarUrlObj, localVarQueryParameter);
+            let headersFromBaseOptions = baseOptions && baseOptions.headers ? baseOptions.headers : {};
+            localVarRequestOptions.headers = {...localVarHeaderParameter, ...headersFromBaseOptions, ...options.headers};
+            localVarRequestOptions.data = serializeDataIfNeeded(googleAuthRequest, localVarRequestOptions, configuration)
+
+            return {
+                url: toPathString(localVarUrlObj),
+                options: localVarRequestOptions,
+            };
+        },
+        /**
          * Database place hits, source hits, and published Sunrei hits. The client may merge Google Places autocomplete results into the places group. Google Places is handled client-side. 
          * @summary Unified search (places, sources, sunreis)
          * @param {string} q 
@@ -1217,6 +1346,18 @@ export const DefaultApiAxiosParamCreator = function (configuration?: Configurati
 export const DefaultApiFp = function(configuration?: Configuration) {
     const localVarAxiosParamCreator = DefaultApiAxiosParamCreator(configuration)
     return {
+        /**
+         * 
+         * @summary Get the authenticated user profile
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async getCurrentUser(options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<AuthUserDTO>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.getCurrentUser(options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.getCurrentUser']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
         /**
          * Nearby mode requires viewport bounds (swLat,swLng,neLat,neLng); centerLat/centerLng is the map-view center used as the distance/sort anchor (computed from bounds center if absent). Source mode is selected by passing sourceIds (comma-separated); it is global (no viewport bound), returns every place featured by the selected source(s), nearest-to-center. If sourceIds is present, source mode wins; otherwise bounds select nearby mode. No tag filtering here — tags are filtered client-side. 
          * @summary List places for the map (nearby or source mode)
@@ -1313,6 +1454,19 @@ export const DefaultApiFp = function(configuration?: Configuration) {
             return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
         },
         /**
+         * 
+         * @summary Sign in with a Google OAuth access token
+         * @param {GoogleAuthRequest} googleAuthRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        async loginWithGoogle(googleAuthRequest: GoogleAuthRequest, options?: RawAxiosRequestConfig): Promise<(axios?: AxiosInstance, basePath?: string) => AxiosPromise<GoogleAuthResponse>> {
+            const localVarAxiosArgs = await localVarAxiosParamCreator.loginWithGoogle(googleAuthRequest, options);
+            const localVarOperationServerIndex = configuration?.serverIndex ?? 0;
+            const localVarOperationServerBasePath = operationServerMap['DefaultApi.loginWithGoogle']?.[localVarOperationServerIndex]?.url;
+            return (axios, basePath) => createRequestFunction(localVarAxiosArgs, globalAxios, BASE_PATH, configuration)(axios, localVarOperationServerBasePath || basePath);
+        },
+        /**
          * Database place hits, source hits, and published Sunrei hits. The client may merge Google Places autocomplete results into the places group. Google Places is handled client-side. 
          * @summary Unified search (places, sources, sunreis)
          * @param {string} q 
@@ -1337,6 +1491,15 @@ export const DefaultApiFp = function(configuration?: Configuration) {
 export const DefaultApiFactory = function (configuration?: Configuration, basePath?: string, axios?: AxiosInstance) {
     const localVarFp = DefaultApiFp(configuration)
     return {
+        /**
+         * 
+         * @summary Get the authenticated user profile
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        getCurrentUser(options?: RawAxiosRequestConfig): AxiosPromise<AuthUserDTO> {
+            return localVarFp.getCurrentUser(options).then((request) => request(axios, basePath));
+        },
         /**
          * Nearby mode requires viewport bounds (swLat,swLng,neLat,neLng); centerLat/centerLng is the map-view center used as the distance/sort anchor (computed from bounds center if absent). Source mode is selected by passing sourceIds (comma-separated); it is global (no viewport bound), returns every place featured by the selected source(s), nearest-to-center. If sourceIds is present, source mode wins; otherwise bounds select nearby mode. No tag filtering here — tags are filtered client-side. 
          * @summary List places for the map (nearby or source mode)
@@ -1415,6 +1578,16 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
             return localVarFp.listTags(options).then((request) => request(axios, basePath));
         },
         /**
+         * 
+         * @summary Sign in with a Google OAuth access token
+         * @param {GoogleAuthRequest} googleAuthRequest 
+         * @param {*} [options] Override http request option.
+         * @throws {RequiredError}
+         */
+        loginWithGoogle(googleAuthRequest: GoogleAuthRequest, options?: RawAxiosRequestConfig): AxiosPromise<GoogleAuthResponse> {
+            return localVarFp.loginWithGoogle(googleAuthRequest, options).then((request) => request(axios, basePath));
+        },
+        /**
          * Database place hits, source hits, and published Sunrei hits. The client may merge Google Places autocomplete results into the places group. Google Places is handled client-side. 
          * @summary Unified search (places, sources, sunreis)
          * @param {string} q 
@@ -1436,6 +1609,17 @@ export const DefaultApiFactory = function (configuration?: Configuration, basePa
  * @extends {BaseAPI}
  */
 export class DefaultApi extends BaseAPI {
+    /**
+     * 
+     * @summary Get the authenticated user profile
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DefaultApi
+     */
+    public getCurrentUser(options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).getCurrentUser(options).then((request) => request(this.axios, this.basePath));
+    }
+
     /**
      * Nearby mode requires viewport bounds (swLat,swLng,neLat,neLng); centerLat/centerLng is the map-view center used as the distance/sort anchor (computed from bounds center if absent). Source mode is selected by passing sourceIds (comma-separated); it is global (no viewport bound), returns every place featured by the selected source(s), nearest-to-center. If sourceIds is present, source mode wins; otherwise bounds select nearby mode. No tag filtering here — tags are filtered client-side. 
      * @summary List places for the map (nearby or source mode)
@@ -1523,6 +1707,18 @@ export class DefaultApi extends BaseAPI {
      */
     public listTags(options?: RawAxiosRequestConfig) {
         return DefaultApiFp(this.configuration).listTags(options).then((request) => request(this.axios, this.basePath));
+    }
+
+    /**
+     * 
+     * @summary Sign in with a Google OAuth access token
+     * @param {GoogleAuthRequest} googleAuthRequest 
+     * @param {*} [options] Override http request option.
+     * @throws {RequiredError}
+     * @memberof DefaultApi
+     */
+    public loginWithGoogle(googleAuthRequest: GoogleAuthRequest, options?: RawAxiosRequestConfig) {
+        return DefaultApiFp(this.configuration).loginWithGoogle(googleAuthRequest, options).then((request) => request(this.axios, this.basePath));
     }
 
     /**

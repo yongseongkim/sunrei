@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectInstagramService
 import com.sunrei.generated.dto.admin.CreateInstagramExtractionRunRequest
 import com.sunrei.generated.dto.admin.CreateInstagramPostTextRequest
 import com.sunrei.generated.dto.admin.InstagramGeocodeStatus
@@ -13,6 +12,7 @@ import com.sunrei.generated.dto.admin.SetInstagramPostImagesRequest
 import com.sunrei.generated.dto.admin.UpdateInstagramPostRequest
 import com.sunrei.generated.dto.admin.UpsertInstagramAccountRequest
 import com.sunrei.generated.dto.admin.UpsertInstagramPostsRequest
+import com.sunrei.service.InstagramService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -23,16 +23,16 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.adminInstagramRoutes() {
+fun Route.adminInstagramRoutes(instagramService: InstagramService) {
     route("/instagram") {
         route("/accounts") {
             get {
-                call.respond(call.injectInstagramService().listAccounts())
+                call.respond(instagramService.listAccounts())
             }
 
             get("/{id}") {
                 val id = call.parameters["id"]!!
-                val account = call.injectInstagramService().getAccount(id)
+                val account = instagramService.getAccount(id)
                 if (account != null) call.respond(account)
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Account not found"))
             }
@@ -41,7 +41,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<UpsertInstagramAccountRequest>()
-                    call.respond(call.injectInstagramService().upsertAccount(id, request))
+                    call.respond(instagramService.upsertAccount(id, request))
                 }
             }
 
@@ -49,7 +49,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<UpsertInstagramPostsRequest>()
-                    call.respond(call.injectInstagramService().upsertPosts(id, request))
+                    call.respond(instagramService.upsertPosts(id, request))
                 }
             }
         }
@@ -58,7 +58,7 @@ fun Route.adminInstagramRoutes() {
             get {
                 val params = call.request.queryParameters
                 call.handleErrors {
-                    val result = call.injectInstagramService().listPosts(
+                    val result = instagramService.listPosts(
                         accountId = params["accountId"],
                         status = params["status"]?.let { InstagramPostStatus.valueOf(it) },
                         mediaType = params["mediaType"]?.let { InstagramMediaType.valueOf(it) },
@@ -72,7 +72,7 @@ fun Route.adminInstagramRoutes() {
 
             get("/{id}") {
                 val id = call.parameters["id"]!!
-                val detail = call.injectInstagramService().getPostDetail(id)
+                val detail = instagramService.getPostDetail(id)
                 if (detail != null) call.respond(detail)
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Post not found"))
             }
@@ -81,7 +81,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<UpdateInstagramPostRequest>()
-                    val updated = call.injectInstagramService().updatePost(id, request)
+                    val updated = instagramService.updatePost(id, request)
                     if (updated != null) call.respond(updated)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Post not found"))
                 }
@@ -91,7 +91,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<SetInstagramLocationTagRequest>()
-                    val updated = call.injectInstagramService().setLocationTag(id, request)
+                    val updated = instagramService.setLocationTag(id, request)
                     if (updated != null) call.respond(updated)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Post not found"))
                 }
@@ -101,7 +101,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<SetInstagramPostImagesRequest>()
-                    val updated = call.injectInstagramService().setImages(id, request)
+                    val updated = instagramService.setImages(id, request)
                     if (updated != null) call.respond(updated)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Post not found"))
                 }
@@ -111,7 +111,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<CreateInstagramPostTextRequest>()
-                    call.respond(HttpStatusCode.Created, call.injectInstagramService().createText(id, request))
+                    call.respond(HttpStatusCode.Created, instagramService.createText(id, request))
                 }
             }
 
@@ -119,14 +119,14 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<CreateInstagramExtractionRunRequest>()
-                    call.respond(HttpStatusCode.Created, call.injectInstagramService().createRun(id, request))
+                    call.respond(HttpStatusCode.Created, instagramService.createRun(id, request))
                 }
             }
         }
 
         get("/texts/{id}") {
             val id = call.parameters["id"]!!
-            val text = call.injectInstagramService().getText(id)
+            val text = instagramService.getText(id)
             if (text != null) call.respond(text)
             else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Text not found"))
         }
@@ -135,7 +135,7 @@ fun Route.adminInstagramRoutes() {
             get {
                 val params = call.request.queryParameters
                 call.handleErrors {
-                    val result = call.injectInstagramService().listPlaces(
+                    val result = instagramService.listPlaces(
                         reviewStatus = params["reviewStatus"]?.let { InstagramReviewStatus.valueOf(it) },
                         geocodeStatus = params["geocodeStatus"]?.let { InstagramGeocodeStatus.valueOf(it) },
                         accountId = params["accountId"],
@@ -151,7 +151,7 @@ fun Route.adminInstagramRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<ReviewInstagramExtractedPlaceRequest>()
-                    val reviewed = call.injectInstagramService().reviewPlace(id, request)
+                    val reviewed = instagramService.reviewPlace(id, request)
                     if (reviewed != null) call.respond(reviewed)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Extracted place not found"))
                 }

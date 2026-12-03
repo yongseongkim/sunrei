@@ -10,10 +10,10 @@ import com.sunrei.generated.dto.app.PlaceDTO
 import com.sunrei.generated.dto.app.PlaceSearchHitDTO
 import com.sunrei.generated.dto.app.SearchResult
 import com.sunrei.generated.dto.app.SourceDTO
-import com.sunrei.generated.dto.app.SourceType as AppSourceType
 import com.sunrei.generated.dto.app.SunreiSummaryDTO
 import com.sunrei.model.Place
 import com.sunrei.model.SourceType
+import com.sunrei.routes.app.converter.toDtoType
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.and
@@ -82,7 +82,7 @@ class SearchService {
                 val st = SourceType.valueOf(row[Sources.type])
                 SourceDTO(
                     id = row[Sources.id],
-                    type = AppSourceType.valueOf(st.name),
+                    type = st.toDtoType(),
                     name = row[Sources.name],
                     nameEn = row[Sources.nameEn],
                     nameKo = row[Sources.nameKo],
@@ -132,7 +132,7 @@ class SearchService {
                 id = row[Sunreis.id],
                 sourceId = row[Sunreis.sourceId],
                 sourceName = row[Sources.name],
-                sourceType = AppSourceType.valueOf(st.name),
+                sourceType = st.toDtoType(),
                 title = row[Sunreis.title],
                 summary = row[Sunreis.summary],
                 link = row[Sunreis.link],

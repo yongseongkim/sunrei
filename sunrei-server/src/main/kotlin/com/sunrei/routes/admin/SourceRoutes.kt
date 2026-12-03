@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectSourceService
 import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.UpdateSourceRequest
 import com.sunrei.routes.admin.converter.toDTO
@@ -15,10 +14,9 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.adminSourceRoutes() {
+fun Route.adminSourceRoutes(sourceService: SourceService) {
     route("/sources") {
         get {
-            val sourceService: SourceService = call.injectSourceService()
             val q = call.request.queryParameters["q"]
             val nextToken = call.request.queryParameters["nextToken"]
             val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20
@@ -28,7 +26,6 @@ fun Route.adminSourceRoutes() {
         }
 
         get("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -38,7 +35,6 @@ fun Route.adminSourceRoutes() {
         }
 
         post {
-            val sourceService: SourceService = call.injectSourceService()
             call.handleErrors {
                 val request = call.receive<CreateSourceRequest>()
                 val created = sourceService.create(request)
@@ -47,7 +43,6 @@ fun Route.adminSourceRoutes() {
         }
 
         put("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -60,7 +55,6 @@ fun Route.adminSourceRoutes() {
         }
 
         delete("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 

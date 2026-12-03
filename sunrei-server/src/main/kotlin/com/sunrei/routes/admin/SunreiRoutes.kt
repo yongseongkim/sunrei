@@ -1,13 +1,12 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectStreetViewService
-import com.sunrei.di.injectSunreiService
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.SunreiSort
 import com.sunrei.generated.dto.admin.UpdateSunreiRequest
+import com.sunrei.generated.dto.admin.UpdateSunreiSpotStreetViewRequest
 import com.sunrei.model.SourceType
 import com.sunrei.routes.admin.converter.toDTO
-import com.sunrei.service.ConflictException
+import com.sunrei.service.StreetViewService
 import com.sunrei.service.SunreiService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -15,22 +14,21 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
-import io.ktor.server.routing.post
 import io.ktor.server.routing.patch
+import io.ktor.server.routing.post
 import io.ktor.server.routing.put
+import io.ktor.server.routing.route
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
-import com.sunrei.generated.dto.admin.UpdateSunreiSpotStreetViewRequest
-import io.ktor.server.routing.route
 
 private val sunreiPatchJson = Json { ignoreUnknownKeys = true }
 
-fun Route.adminSunreiRoutes() {
+fun Route.adminSunreiRoutes(sunreiService: SunreiService, streetViewService: StreetViewService) {
     route("/sunreis") {
         get("/{sunreiId}/spots/{spotId}/street-view") {
             call.handleErrors {
-                call.respond(call.injectStreetViewService().get(call.parameters["sunreiId"]!!, call.parameters["spotId"]!!))
+                call.respond(streetViewService.get(call.parameters["sunreiId"]!!, call.parameters["spotId"]!!))
             }
         }
         patch("/{sunreiId}/spots/{spotId}/street-view") {
@@ -38,12 +36,11 @@ fun Route.adminSunreiRoutes() {
                 val body = call.receive<JsonObject>()
                 require(body.containsKey("streetView") && body.containsKey("expectedRevision")) { "streetView and expectedRevision are required" }
                 val request = sunreiPatchJson.decodeFromJsonElement<UpdateSunreiSpotStreetViewRequest>(body)
-                call.respond(call.injectStreetViewService().update(call.parameters["sunreiId"]!!, call.parameters["spotId"]!!, request))
+                call.respond(streetViewService.update(call.parameters["sunreiId"]!!, call.parameters["spotId"]!!, request))
             }
         }
 
         get {
-            val sunreiService: SunreiService = call.injectSunreiService()
             val nextToken = call.request.queryParameters["nextToken"]
             val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20
             val q = call.request.queryParameters["q"]
@@ -71,7 +68,6 @@ fun Route.adminSunreiRoutes() {
         }
 
         get("/{id}") {
-            val sunreiService: SunreiService = call.injectSunreiService()
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -81,7 +77,6 @@ fun Route.adminSunreiRoutes() {
         }
 
         post {
-            val sunreiService: SunreiService = call.injectSunreiService()
             call.handleErrors {
                 val request = call.receive<CreateSunreiRequest>()
                 val created = sunreiService.create(request)
@@ -90,7 +85,6 @@ fun Route.adminSunreiRoutes() {
         }
 
         put("/{id}") {
-            val sunreiService: SunreiService = call.injectSunreiService()
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -103,7 +97,6 @@ fun Route.adminSunreiRoutes() {
         }
 
         delete("/{id}") {
-            val sunreiService: SunreiService = call.injectSunreiService()
             val id = call.parameters["id"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
