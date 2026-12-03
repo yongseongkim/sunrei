@@ -6,16 +6,17 @@ For an ad-hoc run with no output directory, create a private temporary directory
 
 ## Media, captions, and metadata
 
-List captions and replace `ko` with the source language. Record whether the track is uploader-provided or auto-generated. To keep both for one language, download them separately to different paths.
+Download media and metadata separately from captions. YouTube can rate-limit subtitle endpoints (HTTP 429) independently of the video stream, so keeping captions in a second command prevents a subtitle failure from aborting the video download. Replace `ko` with the source language and record whether the track is uploader-provided or auto-generated. To keep both for one language, download them separately to different paths.
 
 ```sh
-yt-dlp --no-playlist --list-subs -- "$URL"
-yt-dlp --no-playlist --write-info-json --write-subs --write-auto-subs \
-  --sub-langs ko --sub-format vtt --convert-subs vtt \
+yt-dlp --no-playlist --write-info-json \
   -o "$RUN/source/%(id)s.%(ext)s" --print after_move:filepath -- "$URL"
+yt-dlp --no-playlist --skip-download --write-subs --write-auto-subs \
+  --sub-langs ko --sub-format vtt --convert-subs vtt \
+  -o "$RUN/source/%(id)s.%(ext)s" -- "$URL"
 ```
 
-Use the printed path for `VIDEO`. Copy or link the original `.info.json` to `$RUN/metadata.json` and the selected track to `$RUN/captions.vtt`. Read the description and chapters from metadata. For local files, assign a stable video ID. Record access failures. Use external transcription only when selected by the caller.
+Use the printed path for `VIDEO`. Copy or link the original `.info.json` to `$RUN/metadata.json` and, when the subtitle command succeeds, the selected track to `$RUN/captions.vtt`. If captions fail or return HTTP 429, record the failure and continue with local Whisper speech transcription and Vision OCR. Read the description and chapters from metadata. For local files, assign a stable video ID. Record access failures. Use external transcription only when selected by the caller.
 
 When a viewer's question or a creator's reply is evidence, check for comments in existing metadata first. This command saves a separate copy with comments.
 
@@ -36,13 +37,15 @@ uv run --with mlx-whisper python "$SKILL/scripts/transcribe.py" "$VIDEO" "$RUN/a
 
 Other Whisper implementations can supply `asr.json` with `start`, `end`, and `text` on each segment. Check for audio with `ffprobe -v error -select_streams a -show_entries stream=index "$VIDEO"`. Record missing audio or unavailable tools. Attribute captions from silent media to the caption track.
 
-For macOS Vision OCR, sample the original from time zero into a fresh empty frame directory. The example uses one frame per second. For a long recording, use a coarser rate for an overview and inspect short changes around candidate times. Match the sampling rate in both commands so file numbers map to playback time. Choose recognition languages for the on-screen writing.
+For macOS Vision OCR, sample the original from time zero into a fresh empty frame directory. The example uses one frame per second. For a long recording, use a coarser rate for an overview and inspect short changes around candidate times. Match the sampling rate in both commands so file numbers map to playback time. Choose recognition languages for the on-screen writing: for example, use `ko-KR,ja-JP,en-US` when Korean captions or overlays appear alongside Japanese storefronts or menus, and add `zh-Hans`/`zh-Hant` when Chinese signs appear.
 
 ```sh
 mkdir -p "$RUN/ocr-frames"
 ffmpeg -nostdin -n -i "$VIDEO" -vf fps=1:start_time=0:round=up -q:v 3 "$RUN/ocr-frames/%07d.jpg"
 swift "$SKILL/scripts/ocr.swift" "$RUN/ocr-frames" 1 "$RUN/ocr.jsonl" ko-KR,en-US
 ```
+
+Static overlays such as channel watermarks or multi-second captions repeat in consecutive frames. Keep raw `ocr.jsonl` and `evidence_timeline.json` lossless for citations, and use `video_evidence.compact_ocr_events(events)` when feeding long OCR windows into a summary or extraction prompt.
 
 The numbered-frame OCR command above assumes evenly spaced frames from the start of the video.
 For clips or irregular samples, use each extracted frame's `timeSeconds` from `frames.json` as the OCR record's `time` on the original timeline.

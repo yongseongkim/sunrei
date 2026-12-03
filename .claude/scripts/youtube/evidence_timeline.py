@@ -33,6 +33,10 @@ def build_timeline(run_dir, video_id):
     return evidence_builder().build_timeline(run_dir, video_id)
 
 
+def compact_ocr_events(events, max_gap_seconds=None):
+    return evidence_builder().compact_ocr_events(events, max_gap_seconds=max_gap_seconds)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", help="Workspace ID or run directory")

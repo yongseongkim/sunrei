@@ -109,6 +109,14 @@ def run_structured(prompt, schema_file, model=None, timeout=900, temp_prefix="su
                 except Exception:  # noqa: BLE001
                     pass
                 raise RuntimeError(f"codex turn timed out after {timeout}s") from None
+            except Exception as error:  # noqa: BLE001
+                message = str(error)
+                if "not supported" in message.lower() and "model" in message.lower():
+                    raise RuntimeError(
+                        f"codex model rejected ({model or 'default from ~/.codex/config.toml'}): "
+                        f"{message} (set CODEX_MODEL or --model, or switch STRUCTURED_AGENTS)"
+                    ) from None
+                raise RuntimeError(f"codex turn failed: {message}") from None
             finally:
                 pool.shutdown(wait=False)
     try:

@@ -10,8 +10,37 @@ Guards (from experience):
 import re
 
 PLACES = "https://places.googleapis.com/v1/places:searchText"
-FIELDS = "places.displayName,places.formattedAddress,places.location,places.id,places.googleMapsUri"
+FIELDS = (
+    "places.displayName,places.formattedAddress,places.location,"
+    "places.id,places.googleMapsUri,places.types,places.businessStatus"
+)
 BAD_NAME = re.compile(r"\d{1,2}:\d{2}|\d{2,4}[-–]\d{3,4}[-–]\d{4}|^\s*\d+\s|매일|평일|주말|영업시간|휴무")
+CID_QUERY = re.compile(r"[?&]cid=(\d+)")
+HEX_FTID = re.compile(r"!1s0x[0-9a-fA-F]+:0x([0-9a-fA-F]+)")
+NON_VENUE_TYPES = frozenset({
+    "bus_stop",
+    "transit_stop",
+    "transit_station",
+    "subway_station",
+    "train_station",
+    "premise",
+    "subpremise",
+    "street_address",
+    "route",
+    "intersection",
+})
+CATEGORY_TYPES = {
+    "lodging": {"hotel", "resort_hotel", "lodging", "extended_stay_hotel", "motel", "guest_house", "bed_and_breakfast"},
+    "hotel": {"hotel", "resort_hotel", "lodging", "extended_stay_hotel"},
+    "restaurant": {
+        "restaurant", "korean_restaurant", "japanese_restaurant", "italian_restaurant", "french_restaurant",
+        "ramen_restaurant", "steak_house", "breakfast_restaurant", "food",
+    },
+    "cafe": {"cafe", "coffee_shop", "bakery", "dessert_shop", "ice_cream_shop"},
+    "bakery": {"bakery", "cafe", "food_store"},
+    "bar": {"bar", "wine_bar", "pub", "cocktail_bar", "izakaya"},
+    "attraction": {"tourist_attraction", "castle", "historical_landmark", "museum", "park", "landmark"},
+}
 
 # 추출기가 상호를 못 찾으면 이름에 "상호 미상", "(상호 미확인)"처럼 남긴다.
 UNNAMED = re.compile(r"상호\s*(?:미상|미확인|불명)|(?:미상|미확인)\s*\)")
@@ -59,6 +88,17 @@ def branch_mismatch(area, address):
     districts = [d for d in DISTRICT.findall(area) if not d.endswith(NOT_DISTRICT_SUFFIXES)]
     missing = [district for district in districts if district not in address]
     return missing or None
+
+
+def is_non_venue_place(place):
+    """Return True for transit stops or bare street-address/premise entries."""
+    types = list(place.get("types") or [])
+    if not types:
+        return False
+    if types[0] in NON_VENUE_TYPES:
+        return True
+    meaningful = [t for t in types if t not in {"point_of_interest", "establishment"}]
+    return bool(meaningful) and all(t in NON_VENUE_TYPES for t in meaningful)
 
 
 def venue_warning(name, display, area="", address="", aliases=()):

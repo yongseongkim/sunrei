@@ -8,11 +8,13 @@
     },
     "transcriptReviewChunkSize": 600,
     "evidence": {
+      "backend": "video-analysis",
       "captions": true,
       "audio": true,
       "videoOcr": true,
-      "whisperModel": "base",
-      "ocrLanguages": ["ko", "en"],
+      "whisperModel": "mlx-community/whisper-large-v3-mlx",
+      "whisperLanguage": "auto",
+      "ocrLanguages": ["ko-KR", "ja-JP", "en-US"],
       "ocrIntervalSeconds": 1.0
     }
   }

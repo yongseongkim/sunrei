@@ -259,7 +259,7 @@ class PlaylistResumeAndSpotUpdateTests(unittest.TestCase):
             )
             calls = []
 
-            def fake_search(key, text):
+            def fake_search(key, text, **_kwargs):
                 calls.append(text)
                 if len(calls) == 1:
                     return (

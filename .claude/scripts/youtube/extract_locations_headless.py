@@ -20,8 +20,8 @@ from pathlib import Path
 from _common import video_metadata, workspace
 from creator_comments import model_creator_comments
 from stage_store import StageStore
-from structured_agent import run_structured
-from evidence_timeline import ensure_timeline
+from structured_agent import provider_models, run_structured
+from evidence_timeline import compact_ocr_events, ensure_timeline
 from video_analysis_plugin import skill_directory
 
 SCHEMA_FILE = Path(__file__).with_name("location_candidates.schema.json")
@@ -91,13 +91,14 @@ def windows(duration, size, overlap):
         start = max(start + 1, end - overlap)
 
 
-def timeline_window(timeline, start, end):
-    return [
+def timeline_window(timeline, start, end, compact_ocr=False):
+    events = [
         event
         for event in timeline.get("events", [])
         if event.get("endSeconds", 0) >= start
         and event.get("startSeconds", 0) <= end
     ]
+    return compact_ocr_events(events) if compact_ocr else events
 
 
 def make_prompt(metadata, timeline, start, end):
@@ -124,7 +125,7 @@ def make_prompt(metadata, timeline, start, end):
             "window": None if metadata_only else {"startSeconds": start, "endSeconds": end},
             "metadataOnly": metadata_only,
             "sourceStatus": timeline.get("sources", {}),
-            "events": timeline_window(timeline, start, end),
+            "events": timeline_window(timeline, start, end, compact_ocr=True),
         },
     }
     return (
@@ -201,7 +202,12 @@ def extract(metadata, timeline, model, timeout, window_seconds, overlap_seconds,
 
         result = store.run(
             f"extract-window-{start:g}-{end:g}",
-            {"prompt": prompt, "model": model, "providers": os.environ.get("STRUCTURED_AGENTS", "codex,claude")},
+            {
+                "prompt": prompt,
+                "model": model,
+                "providers": os.environ.get("STRUCTURED_AGENTS", "codex,claude"),
+                "providerModels": provider_models(model),
+            },
             [PROMPT_FILE, SCHEMA_FILE, Path(__file__), Path(__file__).with_name("creator_comments.py"),
              Path(__file__).with_name("structured_agent.py"), Path(__file__).with_name("codex_headless.py"),
              Path(__file__).with_name("claude_headless.py")], produce, force=force,

@@ -229,10 +229,230 @@ def write_primary_transcript(run_dir, metadata, captions, audio, onscreen):
 
 
 CODEX_SDK = "openai-codex==0.160.0"
+DEFAULT_VIDEO_ANALYSIS_WHISPER_MODEL = "mlx-community/whisper-large-v3-mlx"
+DEFAULT_VISION_OCR_LANGUAGES = ["ko-KR", "ja-JP", "en-US"]
+VISION_LANG_MAP = {
+    "ko": "ko-KR",
+    "en": "en-US",
+    "ja": "ja-JP",
+    "zh": "zh-Hans",
+}
 
 
 def command_uv(*args):
     return ["uv", "run", *args]
+
+
+def vision_ocr_languages(languages):
+    return [VISION_LANG_MAP.get(str(lang).strip().lower(), str(lang).strip()) for lang in languages if str(lang).strip()]
+
+
+def yt_dlp_command(output_template, video_url):
+    env = child_environment()
+    base = ["yt-dlp"] if shutil.which("yt-dlp") else command_uv("--with", "yt-dlp", "yt-dlp")
+    extra = []
+    if env.get("SUNREI_YT_COOKIES"):
+        extra += ["--cookies", env["SUNREI_YT_COOKIES"]]
+    elif env.get("SUNREI_YT_BROWSER"):
+        extra += ["--cookies-from-browser", env["SUNREI_YT_BROWSER"]]
+    return [
+        *base,
+        "--no-playlist",
+        *extra,
+        "-o",
+        str(output_template),
+        "--print",
+        "after_move:filepath",
+        "--",
+        video_url,
+    ]
+
+
+def download_video_media(run_dir, video_url, timeout=1800):
+    source_dir = run_dir / "source"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    command = yt_dlp_command(source_dir / "%(id)s.%(ext)s", video_url)
+    result = subprocess.run(
+        command,
+        text=True,
+        capture_output=True,
+        env=child_environment(),
+        timeout=timeout,
+    )
+    if result.returncode != 0:
+        details = result.stderr.strip() or result.stdout.strip()
+        raise RuntimeError(f"yt-dlp media download failed ({result.returncode}): {details[-2000:]}")
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    if not lines or not Path(lines[-1]).is_file():
+        raise RuntimeError(f"yt-dlp did not report a downloaded media file: {result.stdout[-500:]}")
+    return Path(lines[-1])
+
+
+def asr_to_audio_transcript(video_id, asr):
+    segments = [
+        {
+            "start": float(segment.get("start") or 0),
+            "end": float(segment["end"]) if segment.get("end") is not None else float(segment.get("start") or 0),
+            "text": str(segment.get("text") or "").strip(),
+        }
+        for segment in asr.get("segments", [])
+        if str(segment.get("text") or "").strip()
+    ]
+    return {
+        "videoId": video_id,
+        "language": asr.get("language") or "unknown",
+        "engine": asr.get("engine") or "mlx-whisper",
+        "model": asr.get("model"),
+        "segments": segments,
+    }
+
+
+def ocr_jsonl_to_onscreen_text(video_id, ocr_path, languages):
+    segments = []
+    with Path(ocr_path).open(encoding="utf-8") as file:
+        for line in file:
+            if not line.strip():
+                continue
+            frame = json.loads(line)
+            timestamp = float(frame["time"])
+            for row in frame.get("lines", []):
+                text = str(row.get("text") or "").strip()
+                if not text:
+                    continue
+                segment = {"start": timestamp, "end": timestamp, "text": text}
+                if row.get("confidence") is not None:
+                    segment["confidence"] = row["confidence"]
+                box = {key: row[key] for key in ("x", "y", "width", "height") if key in row}
+                if len(box) == 4:
+                    segment["boundingBox"] = box
+                segments.append(segment)
+    return {
+        "videoId": video_id,
+        "language": ",".join(languages),
+        "engine": "apple-vision",
+        "segments": segments,
+    }
+
+
+def collect_video_analysis_tracks(run_dir, metadata, evidence_config):
+    """Collect Whisper speech and full-frame Vision OCR using the vendored video-analysis skill."""
+    video_id = metadata["videoId"]
+    video_url = metadata["url"]
+    audio_enabled = bool(evidence_config.get("audio", True))
+    ocr_enabled = bool(evidence_config.get("videoOcr", True))
+    results = {
+        "audio": {"videoId": video_id, "error": "disabled"},
+        "onscreen": {"videoId": video_id, "error": "disabled"},
+    }
+    if not audio_enabled and not ocr_enabled:
+        return results
+
+    skill = skill_directory()
+    store = StageStore(run_dir, video_id)
+    media_state = {"path": None, "error": None}
+
+    def ensure_media():
+        if media_state["error"] is not None:
+            raise media_state["error"]
+        if media_state["path"] is None:
+            try:
+                media_state["path"] = download_video_media(run_dir, video_url)
+            except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+                media_state["error"] = error
+                raise
+        return media_state["path"]
+
+    try:
+        if audio_enabled:
+            model = evidence_config.get("whisperModel", DEFAULT_VIDEO_ANALYSIS_WHISPER_MODEL)
+            language = evidence_config.get("whisperLanguage", "auto")
+            transcribe_script = skill / "scripts" / "transcribe.py"
+            asr_path = run_dir / "asr.json"
+
+            def produce_audio():
+                media = ensure_media()
+                run_checked(
+                    command_uv(
+                        "--with",
+                        "mlx-whisper",
+                        "python",
+                        str(transcribe_script),
+                        str(media),
+                        str(asr_path),
+                        "--model",
+                        model,
+                        "--language",
+                        language,
+                    ),
+                    7200,
+                )
+                return asr_to_audio_transcript(video_id, read_json(asr_path))
+
+            try:
+                results["audio"] = store.run(
+                    "source-audio_transcript",
+                    {"backend": "video-analysis", "videoUrl": video_url, "model": model, "language": language},
+                    [Path(__file__), transcribe_script],
+                    produce_audio,
+                )
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+                results["audio"] = {"videoId": video_id, "error": str(error)[-2000:]}
+
+        if ocr_enabled:
+            raw_languages = evidence_config.get("ocrLanguages", DEFAULT_VISION_OCR_LANGUAGES)
+            languages = vision_ocr_languages(raw_languages) or DEFAULT_VISION_OCR_LANGUAGES
+            interval = float(evidence_config.get("ocrIntervalSeconds", 1.0))
+            if interval <= 0:
+                raise ValueError("ocrIntervalSeconds must be positive")
+            fps = 1.0 / interval
+            ocr_script = skill / "scripts" / "ocr.swift"
+            ocr_path = run_dir / "ocr.jsonl"
+
+            def produce_ocr():
+                media = ensure_media()
+                frames_dir = run_dir / "ocr-frames"
+                shutil.rmtree(frames_dir, ignore_errors=True)
+                frames_dir.mkdir(parents=True, exist_ok=True)
+                run_checked(
+                    [
+                        "ffmpeg",
+                        "-nostdin",
+                        "-y",
+                        "-i",
+                        str(media),
+                        "-vf",
+                        f"fps={fps:g}:start_time=0:round=up",
+                        "-q:v",
+                        "3",
+                        str(frames_dir / "%07d.jpg"),
+                    ],
+                    3600,
+                )
+                run_checked(
+                    ["swift", str(ocr_script), str(frames_dir), f"{fps:g}", str(ocr_path), ",".join(languages)],
+                    7200,
+                )
+                return ocr_jsonl_to_onscreen_text(video_id, ocr_path, languages)
+
+            try:
+                results["onscreen"] = store.run(
+                    "source-onscreen_text",
+                    {
+                        "backend": "video-analysis",
+                        "videoUrl": video_url,
+                        "languages": languages,
+                        "intervalSeconds": interval,
+                    },
+                    [Path(__file__), ocr_script],
+                    produce_ocr,
+                )
+            except (OSError, RuntimeError, ValueError, subprocess.TimeoutExpired) as error:
+                results["onscreen"] = {"videoId": video_id, "error": str(error)[-2000:]}
+    finally:
+        for temp_dir in (run_dir / "source", run_dir / "ocr-frames"):
+            shutil.rmtree(temp_dir, ignore_errors=True)
+
+    return results
 
 
 def collect_evidence(run_dir, metadata, evidence_config):
@@ -255,53 +475,57 @@ def collect_evidence(run_dir, metadata, evidence_config):
     else:
         results["captions"] = {"videoId": video_id, "error": "disabled"}
 
-    if evidence_config.get("audio", True):
-        results["audio"] = attempt_json(
-            run_dir / "audio_transcript.json",
-            command_uv(
-                "--python",
-                "3.11",
-                "--with",
-                "yt-dlp",
-                "--with",
-                "openai-whisper",
-                "python",
-                str(SCRIPT_DIR / "whisper_transcribe.py"),
-                video_url,
-                evidence_config.get("whisperModel", "base"),
-            ),
-            7200,
-            video_id,
-        )
-    else:
-        results["audio"] = {"videoId": video_id, "error": "disabled"}
+    backend = evidence_config.get("backend", "video-analysis")
+    if backend == "legacy":
+        if evidence_config.get("audio", True):
+            results["audio"] = attempt_json(
+                run_dir / "audio_transcript.json",
+                command_uv(
+                    "--python",
+                    "3.11",
+                    "--with",
+                    "yt-dlp",
+                    "--with",
+                    "openai-whisper",
+                    "python",
+                    str(SCRIPT_DIR / "whisper_transcribe.py"),
+                    video_url,
+                    evidence_config.get("whisperModel", "base"),
+                ),
+                7200,
+                video_id,
+            )
+        else:
+            results["audio"] = {"videoId": video_id, "error": "disabled"}
 
-    if evidence_config.get("videoOcr", True):
-        languages = ",".join(evidence_config.get("ocrLanguages", ["ko", "en"]))
-        results["onscreen"] = attempt_json(
-            run_dir / "onscreen_text.json",
-            command_uv(
-                "--python",
-                "3.11",
-                "--with",
-                "easyocr",
-                "--with",
-                "opencv-python-headless",
-                "--with",
-                "yt-dlp",
-                "python",
-                str(SCRIPT_DIR / "extract_onscreen_text.py"),
-                video_url,
-                "--lang",
-                languages,
-                "--interval",
-                str(evidence_config.get("ocrIntervalSeconds", 1.0)),
-            ),
-            7200,
-            video_id,
-        )
+        if evidence_config.get("videoOcr", True):
+            languages = ",".join(evidence_config.get("ocrLanguages", ["ko", "en"]))
+            results["onscreen"] = attempt_json(
+                run_dir / "onscreen_text.json",
+                command_uv(
+                    "--python",
+                    "3.11",
+                    "--with",
+                    "easyocr",
+                    "--with",
+                    "opencv-python-headless",
+                    "--with",
+                    "yt-dlp",
+                    "python",
+                    str(SCRIPT_DIR / "extract_onscreen_text.py"),
+                    video_url,
+                    "--lang",
+                    languages,
+                    "--interval",
+                    str(evidence_config.get("ocrIntervalSeconds", 1.0)),
+                ),
+                7200,
+                video_id,
+            )
+        else:
+            results["onscreen"] = {"videoId": video_id, "error": "disabled"}
     else:
-        results["onscreen"] = {"videoId": video_id, "error": "disabled"}
+        results.update(collect_video_analysis_tracks(run_dir, metadata, evidence_config))
     # The reviewer/timeline also read these paths. A disabled source must not
     # leak an old successful file into a new configuration's evidence.
     for source, filename in (("captions", "captions.json"), ("audio", "audio_transcript.json"), ("onscreen", "onscreen_text.json")):
@@ -338,11 +562,17 @@ def text_segments(segments):
 def evidence_params(source, evidence_config):
     if source == "captions":
         return {"tool": "youtube-transcript-api"}
+    legacy = evidence_config.get("backend") == "legacy"
     if source == "audio":
-        return {"tool": "openai-whisper", "model": evidence_config.get("whisperModel", "base")}
+        default_model = "base" if legacy else DEFAULT_VIDEO_ANALYSIS_WHISPER_MODEL
+        return {
+            "tool": "openai-whisper" if legacy else "mlx-whisper",
+            "model": evidence_config.get("whisperModel", default_model),
+        }
+    default_langs = ["ko", "en"] if legacy else DEFAULT_VISION_OCR_LANGUAGES
     return {
-        "tool": "easyocr",
-        "languages": evidence_config.get("ocrLanguages", ["ko", "en"]),
+        "tool": "easyocr" if legacy else "apple-vision",
+        "languages": evidence_config.get("ocrLanguages", default_langs),
         "intervalSeconds": evidence_config.get("ocrIntervalSeconds", 1.0),
     }
 
@@ -592,17 +822,17 @@ def process_video(api, config, playlist, video, item, api_key, progress):
 
     advance("extraction")
     started_at = utc_now()
+    extraction_model = config["defaults"].get("extractionModel")
+    extraction_cmd = command_uv(
+        "--with",
+        CODEX_SDK,
+        "python",
+        str(SCRIPT_DIR / "extract_locations_headless.py"),
+        str(run_dir),
+        *(["--model", str(extraction_model)] if extraction_model else []),
+    )
     try:
-        run_checked(
-            command_uv(
-                "--with",
-                CODEX_SDK,
-                "python",
-                str(SCRIPT_DIR / "extract_locations_headless.py"),
-                str(run_dir),
-            ),
-            7200,
-        )
+        run_checked(extraction_cmd, 7200)
     except (RuntimeError, subprocess.TimeoutExpired) as error:
         api.create_extraction_run(
             video_id,
