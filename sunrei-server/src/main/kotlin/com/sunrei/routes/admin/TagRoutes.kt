@@ -64,7 +64,7 @@ fun Route.adminTagRoutes() {
 
         post {
             val tagService: TagService = call.injectTagService()
-            try {
+            call.handleErrors {
                 val request = call.receive<CreateTagRequest>()
                 val created = tagService.create(
                     labelEn = request.labelEn,
@@ -72,8 +72,6 @@ fun Route.adminTagRoutes() {
                     description = request.description
                 )
                 call.respond(HttpStatusCode.Created, created.toDTO())
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
@@ -82,7 +80,7 @@ fun Route.adminTagRoutes() {
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
-            try {
+            call.handleErrors {
                 val request = call.receive<UpdateTagRequest>()
                 val updated = tagService.update(
                     id = id,
@@ -92,8 +90,6 @@ fun Route.adminTagRoutes() {
                 )
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Tag not found"))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 

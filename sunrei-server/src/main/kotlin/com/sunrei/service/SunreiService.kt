@@ -32,6 +32,7 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.andWhere
+import org.jetbrains.exposed.sql.lowerCase
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.max
@@ -64,10 +65,11 @@ class SunreiService(
             var query = Sunreis.select { Sunreis.deletedAt.isNull() }
 
             if (!q.isNullOrBlank()) {
+                val term = "%${q.lowercase()}%"
                 query = query.andWhere {
-                    (Sunreis.title like "%$q%") or
-                        (Sunreis.summary like "%$q%") or
-                        (Sunreis.description like "%$q%")
+                    (Sunreis.title.lowerCase() like term) or
+                        (Sunreis.summary.lowerCase() like term) or
+                        (Sunreis.description.lowerCase() like term)
                 }
             }
             if (sourceId != null) {
@@ -119,8 +121,11 @@ class SunreiService(
     }
 
     fun getPublishedWithSpots(id: String, centerLat: Double? = null, centerLng: Double? = null): Sunrei? = transaction {
-        val row = Sunreis.select {
-            (Sunreis.id eq id) and (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull())
+        val row = (Sunreis innerJoin Sources).select {
+            (Sunreis.id eq id) and
+                (Sunreis.deletedAt.isNull()) and
+                (Sunreis.publishedAt.isNotNull()) and
+                (Sources.deletedAt.isNull())
         }.firstOrNull() ?: return@transaction null
 
         val source = fetchSourcesByIds(listOf(row[Sunreis.sourceId]))[row[Sunreis.sourceId]]
@@ -164,6 +169,13 @@ class SunreiService(
         val currentPublishedAt = existing[Sunreis.publishedAt]
 
         request.sourceId?.let { requireSourceExists(it) }
+        request.link?.let { newLink ->
+            Sunreis.select {
+                (Sunreis.link eq newLink) and (Sunreis.id neq id) and (Sunreis.deletedAt.isNull())
+            }.firstOrNull()?.let {
+                throw ConflictException("Sunrei with this link already exists", it[Sunreis.id])
+            }
+        }
 
         Sunreis.update({ Sunreis.id eq id }) { stmt ->
             request.sourceId?.let { stmt[Sunreis.sourceId] = it }
@@ -210,13 +222,16 @@ class SunreiService(
     }
 
     fun delete(id: String): Boolean = transaction {
+        val now = Clock.System.now()
         val updated = Sunreis.update({ (Sunreis.id eq id) and (Sunreis.deletedAt.isNull()) }) { stmt ->
-            stmt[Sunreis.deletedAt] = Clock.System.now()
-            stmt[Sunreis.updatedAt] = Clock.System.now()
+            stmt[Sunreis.deletedAt] = now
+            stmt[Sunreis.updatedAt] = now
         }
 
         if (updated > 0) {
-            SunreiSpots.update({ SunreiSpots.sunreiId eq id }) { it[deletedAt] = Clock.System.now() }
+            SunreiSpots.update({ (SunreiSpots.sunreiId eq id) and (SunreiSpots.deletedAt.isNull()) }) {
+                it[deletedAt] = now
+            }
         }
         updated > 0
     }

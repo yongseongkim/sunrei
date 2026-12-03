@@ -16,6 +16,8 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.route
 
+private val placePatchJson = Json { ignoreUnknownKeys = true }
+
 fun Route.adminPlaceRoutes() {
     route("/places") {
         get {
@@ -36,7 +38,7 @@ fun Route.adminPlaceRoutes() {
             call.handleErrors {
                 val body = call.receive<JsonObject>()
                 require(!body.containsKey("category") || body["category"] != JsonNull) { "category cannot be null" }
-                val request = Json { ignoreUnknownKeys = true }.decodeFromJsonElement<UpdatePlaceRequest>(body)
+                val request = placePatchJson.decodeFromJsonElement<UpdatePlaceRequest>(body)
                 val updated = placeService.update(id, request)
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Place not found"))

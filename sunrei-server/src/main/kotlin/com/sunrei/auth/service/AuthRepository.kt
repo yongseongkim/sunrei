@@ -5,14 +5,14 @@ import com.sunrei.model.UserRole
 import com.sunrei.service.UserService
 
 interface IAuthRepository {
-    suspend fun findByOAuthProvider(
+    fun findByOAuthProvider(
         provider: String,
         providerUserId: String
     ): User?
 
-    suspend fun findByEmail(email: String): User?
+    fun findByEmail(email: String): User?
 
-    suspend fun createUserWithOAuth(
+    fun createUserWithOAuth(
         provider: String,
         providerUserId: String,
         email: String,
@@ -21,39 +21,39 @@ interface IAuthRepository {
         providerData: Map<String, String?> = emptyMap()
     ): Pair<User, Boolean>
 
-    suspend fun linkOAuthProvider(
+    fun linkOAuthProvider(
         userId: String,
         provider: String,
         providerUserId: String,
         providerData: Map<String, String?> = emptyMap()
     ): Boolean
 
-    suspend fun updateUser(
+    fun updateUser(
         userId: String,
         email: String,
         name: String?
     ): User
 
-    suspend fun findById(id: String): User?
+    fun findById(id: String): User?
 
-    suspend fun isAdmin(id: String): Boolean
+    fun isAdmin(id: String): Boolean
 }
 
 class AuthRepository(
     private val userService: UserService
 ) : IAuthRepository {
-    override suspend fun findByOAuthProvider(
+    override fun findByOAuthProvider(
         provider: String,
         providerUserId: String
     ): User? {
         return userService.findByOAuthProvider(provider, providerUserId)
     }
 
-    override suspend fun findByEmail(email: String): User? {
+    override fun findByEmail(email: String): User? {
         return userService.findByEmail(email)
     }
 
-    override suspend fun createUserWithOAuth(
+    override fun createUserWithOAuth(
         provider: String,
         providerUserId: String,
         email: String,
@@ -89,21 +89,17 @@ class AuthRepository(
         }
     }
 
-    override suspend fun linkOAuthProvider(
+    override fun linkOAuthProvider(
         userId: String,
         provider: String,
         providerUserId: String,
         providerData: Map<String, String?>
     ): Boolean {
-        return try {
-            userService.linkOAuthProvider(userId, provider, providerUserId, providerData)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        userService.linkOAuthProvider(userId, provider, providerUserId, providerData)
+        return true
     }
 
-    override suspend fun updateUser(
+    override fun updateUser(
         userId: String,
         email: String,
         name: String?
@@ -111,11 +107,11 @@ class AuthRepository(
         return userService.update(userId, email, name)!!
     }
 
-    override suspend fun findById(id: String): User? {
+    override fun findById(id: String): User? {
         return userService.findById(id)
     }
 
-    override suspend fun isAdmin(id: String): Boolean {
+    override fun isAdmin(id: String): Boolean {
         return userService.isAdmin(id)
     }
 }

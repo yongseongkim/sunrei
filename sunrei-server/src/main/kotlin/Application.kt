@@ -1,13 +1,16 @@
 package com.sunrei
 
 import com.sunrei.config.DatabaseConfig
-import com.sunrei.plugins.configureAuthentication
+import com.sunrei.di.ServiceLocator
 import com.sunrei.di.configureDI
+import com.sunrei.plugins.configureAuthentication
+import com.sunrei.plugins.configureStatusPages
 import com.typesafe.config.ConfigFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.config.HoconApplicationConfig
@@ -50,10 +53,17 @@ fun Application.module() {
 
     val isDevelopment = config.propertyOrNull("ktor.deployment.watch")?.getList()?.isNotEmpty() == true
 
-    DatabaseConfig.init(config)
+    val dataSource = DatabaseConfig.init(config)
 
     install(DI)
     configureDI()
+    configureStatusPages()
+
+    monitor.subscribe(ApplicationStopped) {
+        runCatching { ServiceLocator.s3Service.close() }
+        runCatching { ServiceLocator.httpClient.value.close() }
+        runCatching { dataSource.close() }
+    }
 
     install(ContentNegotiation) {
         json(Json {

@@ -37,7 +37,8 @@ class SunreiSpotService {
                     (SunreiSpots.placeId inList placeIds) and
                         (SunreiSpots.deletedAt.isNull()) and
                         (Sunreis.deletedAt.isNull()) and
-                        (Sunreis.publishedAt.isNotNull())
+                        (Sunreis.publishedAt.isNotNull()) and
+                        (Sources.deletedAt.isNull())
                 }
                 .toList()
 
@@ -153,12 +154,13 @@ class SunreiSpotService {
     }
 
     fun listPublishedSpotsByPlace(placeId: String): List<SunreiSpot> = transaction {
-        val rows = (SunreiSpots innerJoin Places innerJoin Sunreis)
+        val rows = (SunreiSpots innerJoin Places innerJoin Sunreis innerJoin Sources)
             .select {
                 (SunreiSpots.placeId eq placeId) and
                     (SunreiSpots.deletedAt.isNull()) and
                     (Sunreis.deletedAt.isNull()) and
-                    (Sunreis.publishedAt.isNotNull())
+                    (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
             }
             .toList()
 

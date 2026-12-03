@@ -8,6 +8,7 @@ import com.sunrei.auth.models.OAuthUserInfo
 import com.sunrei.auth.provider.OAuthProviderFactory
 import com.sunrei.model.UserRole
 import io.ktor.server.config.ApplicationConfig
+import org.jetbrains.exposed.sql.transactions.transaction
 import java.util.*
 import java.util.concurrent.TimeUnit
 
@@ -75,41 +76,43 @@ class AuthService(
         throw IllegalArgumentException("Invalid OAuth authentication parameters")
     }
 
-    override suspend fun findOrCreateOAuthUser(userInfo: OAuthUserInfo): Pair<com.sunrei.model.User, Boolean> {
-        val existingUser = authRepository.findByOAuthProvider(
-            provider = userInfo.provider.name.lowercase(),
-            providerUserId = userInfo.providerId
-        )
-
-        if (existingUser != null) {
-            authRepository.updateUser(
-                userId = existingUser.id,
-                email = userInfo.email,
-                name = userInfo.name
+    override suspend fun findOrCreateOAuthUser(userInfo: OAuthUserInfo): Pair<com.sunrei.model.User, Boolean> =
+        transaction {
+            val providerName = userInfo.provider.name.lowercase()
+            val existingUser = authRepository.findByOAuthProvider(
+                provider = providerName,
+                providerUserId = userInfo.providerId
             )
-            return Pair(existingUser, false)
-        }
 
-        val existingUserByEmail = authRepository.findByEmail(userInfo.email)
-        if (existingUserByEmail != null) {
-            authRepository.linkOAuthProvider(
-                userId = existingUserByEmail.id,
-                provider = userInfo.provider.name.lowercase(),
+            if (existingUser != null) {
+                val updated = authRepository.updateUser(
+                    userId = existingUser.id,
+                    email = userInfo.email,
+                    name = userInfo.name
+                )
+                return@transaction Pair(updated, false)
+            }
+
+            val existingUserByEmail = authRepository.findByEmail(userInfo.email)
+            if (existingUserByEmail != null) {
+                authRepository.linkOAuthProvider(
+                    userId = existingUserByEmail.id,
+                    provider = providerName,
+                    providerUserId = userInfo.providerId,
+                    providerData = userInfo.additionalInfo
+                )
+                return@transaction Pair(existingUserByEmail, false)
+            }
+
+            authRepository.createUserWithOAuth(
+                provider = providerName,
                 providerUserId = userInfo.providerId,
+                email = userInfo.email,
+                name = userInfo.name,
+                role = UserRole.USER,
                 providerData = userInfo.additionalInfo
             )
-            return Pair(existingUserByEmail, false)
         }
-
-        return authRepository.createUserWithOAuth(
-            provider = userInfo.provider.name.lowercase(),
-            providerUserId = userInfo.providerId,
-            email = userInfo.email,
-            name = userInfo.name,
-            role = UserRole.USER,
-            providerData = userInfo.additionalInfo
-        )
-    }
 
     override fun generateJWT(user: com.sunrei.model.User): String {
         val algorithm = Algorithm.HMAC256(jwtSecret)

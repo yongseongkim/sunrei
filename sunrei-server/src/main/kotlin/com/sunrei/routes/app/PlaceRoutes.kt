@@ -27,7 +27,11 @@ fun Route.placeRoutes() {
             }
 
             val feed = spotService.feedByPlaces(listOf(place to null)).firstOrNull()
-            val mentions = feed?.mentions?.map { it.toDTO() } ?: emptyList()
+            if (feed == null) {
+                call.respond(HttpStatusCode.NotFound, mapOf("error" to "Place not found"))
+                return@get
+            }
+            val mentions = feed.mentions.map { it.toDTO() }
             val spots = spotService.listPublishedSpotsByPlace(id).map { it.toDTO() }
 
             call.respond(

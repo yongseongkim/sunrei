@@ -1,19 +1,16 @@
 package com.sunrei.service
 
+import com.sunrei.TestDatabase
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.CreateSunreiSpotInline
 import com.sunrei.generated.dto.admin.PlaceInput
 import com.sunrei.generated.dto.admin.UpdateSunreiRequest
 import com.sunrei.generated.dto.admin.UpdateSunreiSpotInline
 import org.flywaydb.core.Flyway
-import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.transactions.transaction
-import org.junit.AfterClass
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import java.sql.DriverManager
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -22,23 +19,10 @@ class SunreiSpotOrderTest {
     private val service = SunreiService(PlaceService("test-secret"), TagService("test-secret"), "test-secret")
 
     companion object {
-        private val postgres = PostgreSQLContainer(
-            DockerImageName.parse("postgis/postgis:16-3.4-alpine").asCompatibleSubstituteFor("postgres")
-        ).withCreateContainerCmdModifier { it.withPlatform("linux/amd64") }
-
         @BeforeClass
         @JvmStatic
         fun startDatabase() {
-            postgres.start()
-            Flyway.configure().dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
-                .locations("classpath:db/migration").load().migrate()
-            Database.connect(postgres.jdbcUrl, driver = "org.postgresql.Driver", user = postgres.username, password = postgres.password)
-        }
-
-        @AfterClass
-        @JvmStatic
-        fun stopDatabase() {
-            postgres.stop()
+            TestDatabase.connect()
         }
     }
 
@@ -90,13 +74,16 @@ class SunreiSpotOrderTest {
 
     @Test
     fun `migration backfills existing rows by creation time and ID`() {
-        DriverManager.getConnection(postgres.jdbcUrl, postgres.username, postgres.password).use { connection ->
-            connection.createStatement().use { it.execute("CREATE DATABASE spot_order_migration_test") }
+        DriverManager.getConnection(TestDatabase.jdbcUrl, TestDatabase.username, TestDatabase.password).use { connection ->
+            connection.createStatement().use {
+                it.execute("DROP DATABASE IF EXISTS spot_order_migration_test")
+                it.execute("CREATE DATABASE spot_order_migration_test")
+            }
         }
-        val url = postgres.jdbcUrl.substringBeforeLast('/') + "/spot_order_migration_test"
-        Flyway.configure().dataSource(url, postgres.username, postgres.password)
+        val url = TestDatabase.jdbcUrl.substringBeforeLast('/') + "/spot_order_migration_test"
+        Flyway.configure().dataSource(url, TestDatabase.username, TestDatabase.password)
             .locations("classpath:db/migration").target("5").load().migrate()
-        DriverManager.getConnection(url, postgres.username, postgres.password).use { connection ->
+        DriverManager.getConnection(url, TestDatabase.username, TestDatabase.password).use { connection ->
             connection.createStatement().use { statement ->
                 statement.execute("INSERT INTO source(id,type,name) VALUES ('s','YOUTUBE','Migration')")
                 statement.execute("INSERT INTO sunrei(id,source_id,title) VALUES ('sr','s','Migration')")
@@ -109,9 +96,9 @@ class SunreiSpotOrderTest {
                 """.trimIndent())
             }
         }
-        Flyway.configure().dataSource(url, postgres.username, postgres.password)
+        Flyway.configure().dataSource(url, TestDatabase.username, TestDatabase.password)
             .locations("classpath:db/migration").load().migrate()
-        DriverManager.getConnection(url, postgres.username, postgres.password).use { connection ->
+        DriverManager.getConnection(url, TestDatabase.username, TestDatabase.password).use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("SELECT id, sort_order FROM sunrei_spot ORDER BY sort_order,id").use { rows ->
                     val ordered = mutableListOf<Pair<String, Int>>()

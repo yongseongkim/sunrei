@@ -16,8 +16,8 @@ abstract class ULIDTable(name: String, private val idPrefix: String) : Table(nam
 }
 
 abstract class ULIDTimestampedTable(name: String, idPrefix: String) : ULIDTable(name, idPrefix) {
-    val createdAt = timestamp("created_at").default(Clock.System.now())
-    val updatedAt = timestamp("updated_at").default(Clock.System.now())
+    val createdAt = timestamp("created_at").clientDefault { Clock.System.now() }
+    val updatedAt = timestamp("updated_at").clientDefault { Clock.System.now() }
 }
 
 fun <T : ULIDTable> T.insertAndGetId(body: T.(InsertStatement<Number>) -> Unit): String {

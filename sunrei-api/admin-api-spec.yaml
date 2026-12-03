@@ -1684,7 +1684,7 @@ components:
 
     YoutubeReviewStatus:
       type: string
-      enum: [PENDING, APPROVED, REJECTED]
+      enum: [PENDING, APPROVED, REJECTED, SUPERSEDED]
 
     YoutubeTextKind:
       type: string
@@ -1878,11 +1878,11 @@ components:
 
     YoutubeEvidenceDTO:
       type: object
-      required: [source, quote, startSeconds]
+      required: [source, quote]
       properties:
         source: { type: string }
         quote: { type: string }
-        startSeconds: { type: number, format: double }
+        startSeconds: { type: number, format: double, nullable: true }
 
     YoutubeExtractedPlaceInput:
       type: object
@@ -2277,11 +2277,11 @@ components:
 
     InstagramEvidenceDTO:
       type: object
-      required: [source, quote, startSeconds]
+      required: [source, quote]
       properties:
         source: { type: string, description: "caption, speech, onscreen, or location_tag" }
         quote: { type: string }
-        startSeconds: { type: number, format: double, description: 0 for caption and location tag }
+        startSeconds: { type: number, format: double, nullable: true, description: null for caption and location tag }
 
     InstagramExtractedPlaceInput:
       type: object

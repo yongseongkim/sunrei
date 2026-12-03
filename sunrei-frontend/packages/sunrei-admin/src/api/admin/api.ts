@@ -200,9 +200,9 @@ export interface InstagramEvidenceDTO {
     'source': string;
     'quote': string;
     /**
-     * 0 for caption and location tag
+     * null for caption and location tag
      */
-    'startSeconds': number;
+    'startSeconds'?: number | null;
 }
 export interface InstagramExtractedPlaceDTO {
     'id': string;
@@ -953,7 +953,7 @@ export type YoutubeConfidence = typeof YoutubeConfidence[keyof typeof YoutubeCon
 export interface YoutubeEvidenceDTO {
     'source': string;
     'quote': string;
-    'startSeconds': number;
+    'startSeconds'?: number | null;
 }
 export interface YoutubeExtractedPlaceDTO {
     'id': string;
@@ -1067,7 +1067,8 @@ export interface YoutubeResourceSunreiDTO {
 export const YoutubeReviewStatus = {
     Pending: 'PENDING',
     Approved: 'APPROVED',
-    Rejected: 'REJECTED'
+    Rejected: 'REJECTED',
+    Superseded: 'SUPERSEDED'
 } as const;
 
 export type YoutubeReviewStatus = typeof YoutubeReviewStatus[keyof typeof YoutubeReviewStatus];

@@ -29,16 +29,9 @@ fun Route.imageRoutes() {
             var uploadedFile: PartData.FileItem? = null
 
             multipart.forEachPart { part ->
-                when (part) {
-                    is PartData.FileItem -> {
-                        if (part.name == "file") {
-                            uploadedFile = part
-                        }
-                    }
-
-                    else -> Unit
-                }
-                if (uploadedFile == null) {
+                if (part is PartData.FileItem && part.name == "file" && uploadedFile == null) {
+                    uploadedFile = part
+                } else {
                     part.dispose()
                 }
             }

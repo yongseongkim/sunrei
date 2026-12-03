@@ -3,27 +3,25 @@ package com.sunrei.service
 import aws.sdk.kotlin.services.s3.S3Client
 import aws.sdk.kotlin.services.s3.model.PutObjectRequest
 import aws.smithy.kotlin.runtime.content.ByteStream
-import com.github.f4b6a3.ulid.UlidCreator
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.get
-import io.ktor.client.statement.readBytes
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 import net.coobird.thumbnailator.Thumbnails
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
+import java.security.MessageDigest
 import javax.imageio.ImageIO
 
 class S3Service(
     private val httpClient: HttpClient,
     private val config: S3Config
-) {
+) : Closeable {
     private val s3Client = S3Client {
         region = config.region
         credentialsProvider = aws.sdk.kotlin.runtime.auth.credentials.StaticCredentialsProvider {
@@ -141,14 +139,15 @@ class S3Service(
 
     suspend fun uploadImage(
         bytes: ByteArray,
-        originalName: String
+        @Suppress("UNUSED_PARAMETER") originalName: String
     ): List<ImageUploadResult> {
         val processedImages = processImages(bytes)
 
-        val ulid = UlidCreator.getUlid().toString().lowercase()
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        val year = now.year
-        val month = now.monthNumber.toString().padStart(2, '0')
+        // Content-addressed key makes retries idempotent and avoids orphan S3 objects.
+        val contentHash = MessageDigest.getInstance("SHA-256")
+            .digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+            .take(32)
 
         val results = mutableListOf<ImageUploadResult>()
 
@@ -161,14 +160,13 @@ class S3Service(
                 ""
             }
 
-            val objectKey = "images/$year/$month/$ulid$dimensionSuffix.$extension"
+            val objectKey = "images/sha256/$contentHash$dimensionSuffix.$extension"
 
             val putObjectRequest = PutObjectRequest {
                 bucket = config.bucketName
                 key = objectKey
                 contentType = processed.contentType
-                // 업로드할 때마다 새 ULID로 key를 만들고 덮어쓰지 않으므로 1년 동안 캐시해도 된다.
-                cacheControl = "public, max-age=31536000"
+                cacheControl = "public, max-age=31536000, immutable"
                 body = ByteStream.fromBytes(processed.bytes)
             }
 
@@ -199,15 +197,23 @@ class S3Service(
             throw IllegalArgumentException("Failed to download image from URL: ${response.status}")
         }
 
+        val maxBytes = 10 * 1024 * 1024
         val contentLength = response.headers[HttpHeaders.ContentLength]?.toLongOrNull() ?: 0
-        if (contentLength > 10 * 1024 * 1024) {
+        if (contentLength > maxBytes) {
             throw IllegalArgumentException("Image file is too large (max 10MB)")
         }
 
-        val bytes = response.readBytes()
+        val bytes = response.readRawBytes()
+        if (bytes.size > maxBytes) {
+            throw IllegalArgumentException("Image file is too large (max 10MB)")
+        }
         val fileName = url.substringAfterLast('/').substringBefore('?')
 
         return uploadImage(bytes, fileName)
+    }
+
+    override fun close() {
+        s3Client.close()
     }
 
     private data class ProcessedImage(

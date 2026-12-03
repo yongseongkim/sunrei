@@ -39,12 +39,10 @@ fun Route.adminSourceRoutes() {
 
         post {
             val sourceService: SourceService = call.injectSourceService()
-            try {
+            call.handleErrors {
                 val request = call.receive<CreateSourceRequest>()
                 val created = sourceService.create(request)
                 call.respond(HttpStatusCode.Created, created.toDTO())
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
@@ -53,13 +51,11 @@ fun Route.adminSourceRoutes() {
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
-            try {
+            call.handleErrors {
                 val request = call.receive<UpdateSourceRequest>()
                 val updated = sourceService.update(id, request)
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Source not found"))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 

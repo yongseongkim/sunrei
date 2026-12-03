@@ -185,10 +185,12 @@ class SourceService(
         val sunreiRows = Sunreis.select {
             (Sunreis.sourceId eq id) and (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull())
         }.orderBy(Sunreis.createdAt to SortOrder.DESC).toList()
+        if (sunreiRows.isEmpty()) return@transaction null
 
         val sunreiIds = sunreiRows.map { it[Sunreis.id] }
         val spotCountBySunrei = countSpotsBySunrei(sunreiIds)
         val placeCountBySunrei = countPlacesBySunrei(sunreiIds)
+        val distinctPlaceCount = countPublishedPlacesBySource(listOf(id))[id] ?: 0
         val sourceName = sourceRow[Sources.name]
         val sourceType = SourceType.valueOf(sourceRow[Sources.type])
 
@@ -203,7 +205,7 @@ class SourceService(
             posterImage = sourceRow[Sources.posterImage]?.toAppImage(),
             videoCount = sunreiRows.size,
             spotCount = spotCountBySunrei.values.sum(),
-            placeCount = placeCountBySunrei.values.sum(),
+            placeCount = distinctPlaceCount,
             nearestDistanceMeters = null
         )
 

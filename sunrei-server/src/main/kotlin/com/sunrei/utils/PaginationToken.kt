@@ -23,19 +23,20 @@ class PaginationToken(private val secret: String) {
     }
 
     fun decodeToken(token: String?): TokenData? {
-        if (token == null) return null
+        if (token.isNullOrBlank()) return null
 
         return try {
             val decodedJWT = verifier.verify(token)
 
-            val offset = decodedJWT.getClaim("offset").asInt() ?: return null
-            val size = decodedJWT.getClaim("size").asInt() ?: return null
+            val offset = decodedJWT.getClaim("offset").asInt()
+                ?: throw IllegalArgumentException("Invalid pagination token: missing offset")
+            val size = decodedJWT.getClaim("size").asInt()
+                ?: throw IllegalArgumentException("Invalid pagination token: missing size")
+            require(offset >= 0 && size > 0) { "Invalid pagination token bounds" }
 
             TokenData(offset, size)
         } catch (e: JWTVerificationException) {
-            null
-        } catch (e: Exception) {
-            null
+            throw IllegalArgumentException("Invalid or expired pagination token", e)
         }
     }
 

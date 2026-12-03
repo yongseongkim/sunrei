@@ -7,6 +7,7 @@ import com.sunrei.auth.service.IAuthService
 import com.sunrei.di.injectAuthService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.log
+import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.authentication
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.request.receive
@@ -57,38 +58,47 @@ fun Route.authRoutes() {
             }
         }
 
-        get("/me") {
-            val authService: IAuthService = call.injectAuthService()
-            try {
-                val principal = call.authentication.principal<JWTPrincipal>()
-                    ?: return@get call.respond(
-                        HttpStatusCode.Unauthorized,
+        authenticate("jwt") {
+            get("/me") {
+                val authService: IAuthService = call.injectAuthService()
+                try {
+                    val principal = call.authentication.principal<JWTPrincipal>()
+                        ?: return@get call.respond(
+                            HttpStatusCode.Unauthorized,
+                            AuthErrorResponse(
+                                error = "unauthorized",
+                                message = "Not authenticated"
+                            )
+                        )
+
+                    val userId = principal.payload.getClaim("userId")?.asString()
+                        ?: return@get call.respond(
+                            HttpStatusCode.Unauthorized,
+                            AuthErrorResponse(
+                                error = "unauthorized",
+                                message = "Invalid token claims"
+                            )
+                        )
+                    val user = authService.getUserById(userId)
+                        ?: return@get call.respond(
+                            HttpStatusCode.NotFound,
+                            AuthErrorResponse(
+                                error = "user_not_found",
+                                message = "User not found"
+                            )
+                        )
+
+                    call.respond(HttpStatusCode.OK, user)
+                } catch (e: Exception) {
+                    call.application.log.error("Error getting user information", e)
+                    call.respond(
+                        HttpStatusCode.InternalServerError,
                         AuthErrorResponse(
-                            error = "unauthorized",
-                            message = "Not authenticated"
+                            error = "internal_error",
+                            message = "Failed to get user information"
                         )
                     )
-
-                val userId = principal.payload.getClaim("userId").asString()
-                val user = authService.getUserById(userId)
-                    ?: return@get call.respond(
-                        HttpStatusCode.NotFound,
-                        AuthErrorResponse(
-                            error = "user_not_found",
-                            message = "User not found"
-                        )
-                    )
-
-                call.respond(HttpStatusCode.OK, user)
-            } catch (e: Exception) {
-                call.application.log.error("Error getting user information", e)
-                call.respond(
-                    HttpStatusCode.InternalServerError,
-                    AuthErrorResponse(
-                        error = "internal_error",
-                        message = "Failed to get user information"
-                    )
-                )
+                }
             }
         }
     }

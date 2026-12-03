@@ -24,6 +24,8 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import com.sunrei.generated.dto.admin.UpdateSunreiSpotStreetViewRequest
 import io.ktor.server.routing.route
 
+private val sunreiPatchJson = Json { ignoreUnknownKeys = true }
+
 fun Route.adminSunreiRoutes() {
     route("/sunreis") {
         get("/{sunreiId}/spots/{spotId}/street-view") {
@@ -35,7 +37,7 @@ fun Route.adminSunreiRoutes() {
             call.handleErrors {
                 val body = call.receive<JsonObject>()
                 require(body.containsKey("streetView") && body.containsKey("expectedRevision")) { "streetView and expectedRevision are required" }
-                val request = Json { ignoreUnknownKeys = true }.decodeFromJsonElement<UpdateSunreiSpotStreetViewRequest>(body)
+                val request = sunreiPatchJson.decodeFromJsonElement<UpdateSunreiSpotStreetViewRequest>(body)
                 call.respond(call.injectStreetViewService().update(call.parameters["sunreiId"]!!, call.parameters["spotId"]!!, request))
             }
         }
@@ -80,14 +82,10 @@ fun Route.adminSunreiRoutes() {
 
         post {
             val sunreiService: SunreiService = call.injectSunreiService()
-            try {
+            call.handleErrors {
                 val request = call.receive<CreateSunreiRequest>()
                 val created = sunreiService.create(request)
                 call.respond(HttpStatusCode.Created, created.toDTO())
-            } catch (e: ConflictException) {
-                call.respond(HttpStatusCode.Conflict, mapOf("error" to e.message, "existingId" to e.existingId))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
@@ -96,13 +94,11 @@ fun Route.adminSunreiRoutes() {
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
-            try {
+            call.handleErrors {
                 val request = call.receive<UpdateSunreiRequest>()
                 val updated = sunreiService.update(id, request)
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Sunrei not found"))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 

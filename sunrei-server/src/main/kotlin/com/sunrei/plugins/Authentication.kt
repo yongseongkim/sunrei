@@ -3,6 +3,8 @@ package com.sunrei.plugins
 import com.auth0.jwt.JWT
 import com.auth0.jwt.JWTVerifier
 import com.auth0.jwt.algorithms.Algorithm
+import com.sunrei.model.UserRole
+import com.sunrei.service.toDbString
 import io.ktor.server.application.Application
 import io.ktor.server.auth.authentication
 import io.ktor.server.auth.jwt.JWTCredential
@@ -25,9 +27,8 @@ fun Application.configureAuthentication(config: ApplicationConfig) {
             verifier(jwtVerifier)
 
             validate { credential: JWTCredential ->
-                val userId = credential.payload.getClaim("userId").asString()
-                val email = credential.payload.getClaim("email").asString()
-                val role = credential.payload.getClaim("role").asString()
+                val userId = credential.payload.getClaim("userId")?.asString().orEmpty()
+                val email = credential.payload.getClaim("email")?.asString().orEmpty()
 
                 if (userId.isNotBlank() && email.isNotBlank()) {
                     JWTPrincipal(credential.payload)
@@ -41,11 +42,11 @@ fun Application.configureAuthentication(config: ApplicationConfig) {
             verifier(jwtVerifier)
 
             validate { credential: JWTCredential ->
-                val userId = credential.payload.getClaim("userId").asString()
-                val email = credential.payload.getClaim("email").asString()
-                val role = credential.payload.getClaim("role").asString()
+                val userId = credential.payload.getClaim("userId")?.asString().orEmpty()
+                val email = credential.payload.getClaim("email")?.asString().orEmpty()
+                val role = credential.payload.getClaim("role")?.asString().orEmpty()
 
-                if (userId.isNotBlank() && email.isNotBlank() && role == "admin") {
+                if (userId.isNotBlank() && email.isNotBlank() && role == UserRole.ADMIN.toDbString()) {
                     JWTPrincipal(credential.payload)
                 } else {
                     null

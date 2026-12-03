@@ -19,6 +19,7 @@ import com.sunrei.service.InstagramService
 import com.sunrei.service.YoutubeService
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
@@ -48,27 +49,28 @@ fun Application.configureDI() {
     val config = environment.config
 
     dependencies {
+        val awsRegion = config.property("aws.region").getString()
+        val awsBucket = config.property("aws.s3.bucket").getString()
         val s3Config = S3Config(
-            region = config.property("aws.region").getString(),
-            bucketName = config.property("aws.s3.bucket").getString(),
+            region = awsRegion,
+            bucketName = awsBucket,
             accessKeyId = config.property("aws.accessKeyId").getString(),
             secretAccessKey = config.property("aws.secretAccessKey").getString(),
             publicUrl = config.propertyOrNull("aws.s3.publicUrl")?.getString()
-                ?: "https://${
-                    config.propertyOrNull("aws.s3.bucket")?.getString() ?: "sunrei-resources"
-                }.s3.${config.propertyOrNull("aws.region")?.getString() ?: "ap-northeast-2"}.amazonaws.com"
+                ?: "https://$awsBucket.s3.$awsRegion.amazonaws.com"
         )
 
         val httpClientLazy = lazy {
             HttpClient(CIO) {
+                install(HttpTimeout)
                 install(ContentNegotiation) {
                     json()
                 }
             }
         }
 
-        val pageTokenSecret = config.propertyOrNull("jwt.pageToken.secret")?.getString()
-            ?: "sunrei-page-token-secret-change-in-production"
+        val pageTokenSecret = config.property("jwt.pageToken.secret").getString()
+        require(pageTokenSecret.isNotBlank()) { "jwt.pageToken.secret must not be blank" }
 
         val placeService = PlaceService(pageTokenSecret)
         val userService = UserService()

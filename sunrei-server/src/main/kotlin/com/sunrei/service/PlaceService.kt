@@ -1,6 +1,7 @@
 package com.sunrei.service
 
 import com.sunrei.database.Places
+import com.sunrei.database.Sources
 import com.sunrei.database.SunreiSpots
 import com.sunrei.database.Sunreis
 import com.sunrei.database.insertAndGetId
@@ -12,18 +13,19 @@ import com.sunrei.generated.dto.admin.PlaceInput
 import com.sunrei.model.Place
 import com.sunrei.utils.PaginationToken
 import kotlinx.datetime.Clock
+import org.jetbrains.exposed.exceptions.ExposedSQLException
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.andWhere
 import org.jetbrains.exposed.sql.count
+import org.jetbrains.exposed.sql.insertIgnore
 import org.jetbrains.exposed.sql.lowerCase
 import org.jetbrains.exposed.sql.or
 import org.jetbrains.exposed.sql.select
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.jetbrains.exposed.sql.update
-import java.sql.SQLIntegrityConstraintViolationException
 
 class PlaceService(
     pageTokenSecret: String
@@ -102,6 +104,9 @@ class PlaceService(
         require((request.latitude == null) == (request.longitude == null)) {
             "latitude and longitude must be given together"
         }
+        if (request.latitude != null && request.longitude != null) {
+            validateCoordinates(request.latitude, request.longitude)
+        }
         request.googleMapsId?.let { googleMapsId ->
             Places.select {
                 (Places.googleMapsId eq googleMapsId) and (Places.id neq id) and (Places.deletedAt.isNull())
@@ -109,28 +114,35 @@ class PlaceService(
         }
 
         val now = Clock.System.now()
-        Places.update({ Places.id eq id }) { stmt ->
-            request.category?.let { stmt[Places.category] = it.name }
-            request.name?.let { stmt[Places.name] = it }
-            request.address?.let { stmt[Places.address] = it }
-            request.latitude?.let { stmt[Places.latitude] = it }
-            request.longitude?.let { stmt[Places.longitude] = it }
-            request.googleMapsId?.let { stmt[Places.googleMapsId] = it }
-            request.notes?.let { stmt[Places.notes] = it.ifBlank { null } }
-            when (request.isClosed) {
-                true -> {
-                    if (!existing[Places.isClosed]) stmt[Places.closedAt] = now
-                    stmt[Places.isClosed] = true
+        try {
+            Places.update({ Places.id eq id }) { stmt ->
+                request.category?.let { stmt[Places.category] = it.name }
+                request.name?.let { stmt[Places.name] = it }
+                request.address?.let { stmt[Places.address] = it }
+                request.latitude?.let { stmt[Places.latitude] = it }
+                request.longitude?.let { stmt[Places.longitude] = it }
+                request.googleMapsId?.let { stmt[Places.googleMapsId] = it }
+                request.notes?.let { stmt[Places.notes] = it.ifBlank { null } }
+                when (request.isClosed) {
+                    true -> {
+                        if (!existing[Places.isClosed]) stmt[Places.closedAt] = now
+                        stmt[Places.isClosed] = true
+                    }
+                    false -> {
+                        stmt[Places.isClosed] = false
+                        stmt[Places.closedAt] = null
+                        stmt[Places.closedReason] = null
+                    }
+                    null -> {}
                 }
-                false -> {
-                    stmt[Places.isClosed] = false
-                    stmt[Places.closedAt] = null
-                    stmt[Places.closedReason] = null
-                }
-                null -> {}
+                if (request.isClosed != false) request.closedReason?.let { stmt[Places.closedReason] = it.ifBlank { null } }
+                stmt[Places.updatedAt] = now
             }
-            if (request.isClosed != false) request.closedReason?.let { stmt[Places.closedReason] = it.ifBlank { null } }
-            stmt[Places.updatedAt] = now
+        } catch (e: ExposedSQLException) {
+            if (e.sqlState == "23505") {
+                throw ConflictException("Another place has this Google place ID", "")
+            }
+            throw e
         }
         Places.select { Places.id eq id }.first().toPlace()
     }
@@ -151,12 +163,13 @@ class PlaceService(
         val cLat = centerLat ?: (swLat + neLat) / 2.0
         val cLng = centerLng ?: (swLng + neLng) / 2.0
 
-        val publishedPlaceIds = (SunreiSpots innerJoin Sunreis)
+        val publishedPlaceIds = (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId)
             .select {
                 (SunreiSpots.deletedAt.isNull()) and
                     (Sunreis.deletedAt.isNull()) and
-                    (Sunreis.publishedAt.isNotNull())
+                    (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
             }
             .map { it[SunreiSpots.placeId] }
             .distinct()
@@ -184,13 +197,14 @@ class PlaceService(
     ): List<Pair<Place, Double?>> = transaction {
         if (sourceIds.isEmpty()) return@transaction emptyList()
 
-        val placeIds = (SunreiSpots innerJoin Sunreis)
+        val placeIds = (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId)
             .select {
                 (Sunreis.sourceId inList sourceIds) and
                     (SunreiSpots.deletedAt.isNull()) and
                     (Sunreis.deletedAt.isNull()) and
-                    (Sunreis.publishedAt.isNotNull())
+                    (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
             }
             .map { it[SunreiSpots.placeId] }
             .distinct()
@@ -223,39 +237,45 @@ class PlaceService(
         longitude: Float,
         googleMapsId: String?,
         category: PlaceCategory = PlaceCategory.OTHER
-    ): String = transaction {
-        val existing = if (googleMapsId != null) {
+    ): String {
+        validateCoordinates(latitude, longitude)
+
+        val existingOrInserted = transaction {
+            val existing = findLivePlace(googleMapsId, latitude, longitude)
+            if (existing != null) return@transaction existing
+
+            val newId = Places.generateId()
+            val inserted = Places.insertIgnore { stmt ->
+                stmt[Places.id] = newId
+                stmt[Places.category] = category.name
+                stmt[Places.name] = name
+                stmt[Places.address] = address
+                stmt[Places.latitude] = latitude
+                stmt[Places.longitude] = longitude
+                stmt[Places.googleMapsId] = googleMapsId
+                stmt[Places.isClosed] = false
+            }
+            if (inserted.insertedCount > 0) newId else findLivePlace(googleMapsId, latitude, longitude)
+        }
+        return existingOrInserted ?: transaction {
+            findLivePlace(googleMapsId, latitude, longitude)
+                ?: error("Failed to find or create place after concurrent conflict")
+        }
+    }
+
+    private fun findLivePlace(googleMapsId: String?, latitude: Float, longitude: Float): String? =
+        if (googleMapsId != null) {
             Places.select { (Places.googleMapsId eq googleMapsId) and (Places.deletedAt.isNull()) }
-                .firstOrNull()
+                .firstOrNull()?.get(Places.id)
         } else {
             Places.select {
                 (Places.latitude eq latitude) and (Places.longitude eq longitude) and (Places.deletedAt.isNull())
-            }.firstOrNull()
+            }.firstOrNull()?.get(Places.id)
         }
 
-        existing?.get(Places.id) ?: run {
-            try {
-                Places.insertAndGetId { stmt ->
-                    stmt[Places.category] = category.name
-                    stmt[Places.name] = name
-                    stmt[Places.address] = address
-                    stmt[Places.latitude] = latitude
-                    stmt[Places.longitude] = longitude
-                    stmt[Places.googleMapsId] = googleMapsId
-                    stmt[Places.isClosed] = false
-                }
-            } catch (_: SQLIntegrityConstraintViolationException) {
-                // 같은 google_maps_id로 동시에 insert해 unique index에 막히면 먼저 들어간 행을 쓴다.
-                if (googleMapsId != null) {
-                    Places.select { (Places.googleMapsId eq googleMapsId) and (Places.deletedAt.isNull()) }
-                        .first()[Places.id]
-                } else {
-                    Places.select {
-                        (Places.latitude eq latitude) and (Places.longitude eq longitude) and (Places.deletedAt.isNull())
-                    }.first()[Places.id]
-                }
-            }
-        }
+    private fun validateCoordinates(latitude: Float, longitude: Float) {
+        require(latitude.isFinite() && latitude in -90f..90f) { "latitude must be between -90 and 90" }
+        require(longitude.isFinite() && longitude in -180f..180f) { "longitude must be between -180 and 180" }
     }
 
     fun resolvePlace(input: PlaceInput): String {
