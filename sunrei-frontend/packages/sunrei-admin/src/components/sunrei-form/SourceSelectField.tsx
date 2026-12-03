@@ -20,14 +20,7 @@ import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useState } from 'react';
 import { cn } from '@/lib/utils';
-
-const TYPE_BADGE: Record<string, string> = {
-  YOUTUBE: 'YouTube',
-  INSTAGRAM: 'Instagram',
-  TV: 'TV',
-  ANIME: 'Anime',
-  OTHER: 'Other',
-};
+import { sourceTypeLabel } from '@/lib/source-types';
 
 interface SourceSelectFieldProps {
   value: string | undefined;
@@ -56,7 +49,7 @@ export default function SourceSelectField({
           >
             <span className="truncate">
               {selected
-                ? `${selected.name} (${TYPE_BADGE[selected.type] ?? selected.type})`
+                ? `${selected.name} (${sourceTypeLabel(selected.type)})`
                 : 'Select a source...'}
             </span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -90,7 +83,7 @@ export default function SourceSelectField({
                     <div className="flex-1">
                       <div className="font-medium">{s.name}</div>
                       <div className="text-xs text-muted-foreground">
-                        {TYPE_BADGE[s.type] ?? s.type}
+                        {sourceTypeLabel(s.type)}
                         {s.sunreiCount != null && ` · ${s.sunreiCount} sunreis`}
                       </div>
                     </div>

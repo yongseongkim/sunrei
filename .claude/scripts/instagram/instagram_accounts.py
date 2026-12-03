@@ -60,11 +60,17 @@ def source_of_sunrei(api, sunrei_id):
     return api.request("GET", f"/admin/sources/{sunrei['sourceId']}")
 
 
+def _norm_url(url):
+    return (url or "").strip().rstrip("/").lower()
+
+
 def find_or_create_sunrei(api, profile):
     """Return (sunrei id, source) for the account's INSTAGRAM Source, creating either when missing."""
     username, url = profile["username"], profile_url(profile["username"])
-    found = api.request("GET", "/admin/sources", query={"q": username, "size": 50})["data"]
-    source = next((s for s in found if (s.get("externalUrl") or "").rstrip("/") == url.rstrip("/")), None)
+    target_url = _norm_url(url)
+    # Search across all sources by externalUrl (not q=username, which only matches Source.name).
+    all_sources = api._paged("/admin/sources", {}) if hasattr(api, "_paged") else api.request("GET", "/admin/sources", query={"size": 100})["data"]
+    source = next((s for s in all_sources if _norm_url(s.get("externalUrl")) == target_url), None)
     if source and source["type"] != "INSTAGRAM":
         previous = source["type"]
         source = api.request("PUT", f"/admin/sources/{source['id']}", {"type": "INSTAGRAM"})
@@ -107,6 +113,28 @@ def account_by_username(api, username):
     account = next((a for a in api.list_accounts() if a["username"].lower() == username), None)
     if not account:
         raise SystemExit(f"Account {username} is not registered")
+    return account
+
+
+def register_account(api, profile, items, *, sunrei_id, baseline, sync_enabled):
+    """Upsert an Instagram account safely; for --baseline skip, record baseline posts before flipping backfillCompleted."""
+    body = {
+        "username": profile["username"],
+        "name": profile.get("name"),
+        "biography": profile.get("biography"),
+        "followersCount": profile.get("followers_count"),
+        "mediaCount": profile.get("media_count"),
+        "sunreiId": sunrei_id,
+        "syncEnabled": sync_enabled,
+    }
+    account = api.upsert_account(profile["id"], body)
+    print(f"registered @{account['username']} ({account['id']}) -> sunrei {sunrei_id}, sync {'on' if account['syncEnabled'] else 'off'}")
+    if baseline == "skip":
+        added, _ = api.upsert_posts(profile["id"], [post_input(item) for item in items], initial_status="SKIPPED")
+        account = api.upsert_account(profile["id"], {"username": profile["username"], "backfillCompleted": True})
+        print(f"baseline: {len(added)} newest posts recorded as SKIPPED; later posts will be processed")
+    else:
+        print(f"the collector will backfill all {profile.get('media_count')} posts, --max-pages pages per run")
     return account
 
 
@@ -159,24 +187,7 @@ def main():
     else:
         sunrei_id, source = find_or_create_sunrei(api, profile)
     set_profile_picture(api, source, profile.get("profile_picture_url"))
-    body = {
-        "username": profile["username"],
-        "name": profile.get("name"),
-        "biography": profile.get("biography"),
-        "followersCount": profile.get("followers_count"),
-        "mediaCount": profile.get("media_count"),
-        "sunreiId": sunrei_id,
-        "syncEnabled": not args.disabled,
-    }
-    if args.baseline == "skip":
-        body["backfillCompleted"] = True
-    account = api.upsert_account(profile["id"], body)
-    print(f"registered @{account['username']} ({account['id']}) -> sunrei {sunrei_id}, sync {'on' if account['syncEnabled'] else 'off'}")
-    if args.baseline == "skip":
-        added, _ = api.upsert_posts(profile["id"], [post_input(item) for item in items], initial_status="SKIPPED")
-        print(f"baseline: {len(added)} newest posts recorded as SKIPPED; later posts will be processed")
-    else:
-        print(f"the collector will backfill all {profile.get('media_count')} posts, --max-pages pages per run")
+    register_account(api, profile, items, sunrei_id=sunrei_id, baseline=args.baseline, sync_enabled=not args.disabled)
 
 
 if __name__ == "__main__":

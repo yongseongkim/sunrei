@@ -205,6 +205,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/SearchResult'
 
+  /api/auth/google:
+    post:
+      summary: Sign in with a Google OAuth access token
+      operationId: loginWithGoogle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleAuthRequest'
+      responses:
+        '200':
+          description: Authenticated session token and user profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoogleAuthResponse'
+        '401':
+          description: Invalid Google access token
+
+  /api/auth/me:
+    get:
+      summary: Get the authenticated user profile
+      operationId: getCurrentUser
+      responses:
+        '200':
+          description: Current authenticated user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUserDTO'
+        '401':
+          description: Missing or invalid JWT
+        '404':
+          description: User not found
+
 components:
   schemas:
     # ===== Common =====
@@ -524,3 +560,26 @@ components:
         pitch: { type: number, format: double, minimum: -90, maximum: 90 }
         zoom: { type: number, format: double, minimum: 0, maximum: 3 }
         reviewedAt: { type: string, format: date-time, readOnly: true }
+
+    GoogleAuthRequest:
+      type: object
+      required: [accessToken]
+      properties:
+        accessToken: { type: string }
+
+    AuthUserDTO:
+      type: object
+      required: [id, email, role]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: string, nullable: true }
+        role: { type: string }
+
+    GoogleAuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token: { type: string }
+        user:
+          $ref: '#/components/schemas/AuthUserDTO'

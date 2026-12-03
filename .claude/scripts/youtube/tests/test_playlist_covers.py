@@ -136,10 +136,10 @@ class PlaylistCoverTests(unittest.TestCase):
             before = copy.deepcopy(api.sunrei)
             original_request = api.request
 
-            def failing_request(method, path, body=None, **kwargs):
+            def failing_request(method, path, body=None, _resp=response, _orig=original_request, **kwargs):
                 if method == "POST":
-                    return response
-                return original_request(method, path, body, **kwargs)
+                    return _resp
+                return _orig(method, path, body, **kwargs)
 
             api.request = failing_request
             with self.assertRaises(RuntimeError):

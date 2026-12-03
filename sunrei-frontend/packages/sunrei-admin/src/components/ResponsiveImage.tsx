@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MultiSizeImageDTO, ImageDTO } from '@/api/admin';
 import { cn } from '@/lib/utils';
 
@@ -28,7 +28,7 @@ export default function ResponsiveImage({
   const [selectedImage, setSelectedImage] = useState<ImageDTO | null>(null);
   const [imageSrc, setImageSrc] = useState<string>(fallbackSrc);
   const [containerWidth, setContainerWidth] = useState<number>(0);
-  const [imgError, setImgError] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
 
   // 서버는 images를 너비가 큰 순서로 정렬해 돌려주므로 앞쪽일수록 큰 이미지다.
   useEffect(() => {
@@ -102,7 +102,7 @@ export default function ResponsiveImage({
     if (size !== 'auto') return;
 
     const measureContainer = () => {
-      const img = document.getElementById(`responsive-img-${alt}`);
+      const img = imgRef.current;
       if (img && img.parentElement) {
         setContainerWidth(img.parentElement.clientWidth);
       }
@@ -117,10 +117,9 @@ export default function ResponsiveImage({
       window.removeEventListener('resize', measureContainer);
       clearTimeout(timer);
     };
-  }, [size, alt]);
+  }, [size]);
 
   const handleError = () => {
-    setImgError(true);
     setImageSrc(fallbackSrc);
     onError?.();
   };
@@ -128,7 +127,7 @@ export default function ResponsiveImage({
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      id={`responsive-img-${alt}`}
+      ref={imgRef}
       src={imageSrc}
       alt={alt}
       className={cn('transition-opacity duration-200', className, {

@@ -4,10 +4,12 @@ export const qk = {
     nearby: (bounds: string, center: string) => ['map', 'nearby', bounds, center] as const,
     source: (sourceIds: string, center: string) => ['map', 'source', sourceIds, center] as const,
   },
-  place: (id: string, center?: string) => ['place', id, center ?? ''] as const,
-  source: (id: string, center?: string) => ['source', id, center ?? ''] as const,
+  place: (id: string) => ['place', id] as const,
+  source: (id: string) => ['source', id] as const,
   sunrei: (id: string) => ['sunrei', id] as const,
   search: (q: string, center?: string) => ['search', q, center ?? ''] as const,
+  googlePlaceDetails: (placeId: string) => ['google-place-details', placeId] as const,
+  areaLabel: (coordKey: string) => ['area-label', coordKey] as const,
   tags: ['tags'] as const,
 };
 

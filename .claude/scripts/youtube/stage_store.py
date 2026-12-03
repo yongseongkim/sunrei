@@ -192,7 +192,7 @@ class StageStore:
             target = target.func
         if not (inspect.isfunction(target) or inspect.ismethod(target)
                 or inspect.isclass(target) or inspect.isbuiltin(target)):
-            target = getattr(target, "__call__", target)
+            target = getattr(target, "__call__", target)  # noqa: B004
         try:
             source = inspect.getsourcefile(target)
         except TypeError:
@@ -203,7 +203,7 @@ class StageStore:
                      for path in sorted(code_paths)]
         code = getattr(target, "__code__", None)
         if code is None:
-            code = getattr(getattr(target, "__call__", None), "__code__", None)
+            code = getattr(getattr(target, "__call__", None), "__code__", None)  # noqa: B004
         if code is not None:
             code_refs.append({"id": "producer-code", "sha256": _sha(_json_bytes(_code_signature(code)))})
         request = {"schemaVersion": SCHEMA_VERSION, "contentId": self.content_id,

@@ -2,7 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { auth } from '@/lib/auth';
+import { AdminForbiddenError, auth } from '@/lib/auth';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { config } from '@/lib/config';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -14,10 +16,26 @@ import {
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, AlertCircle } from 'lucide-react';
 
-declare global {
-  interface Window {
-    google: any;
-  }
+interface GoogleTokenResponse {
+  access_token?: string;
+  error?: string;
+}
+
+interface GoogleIdentityNamespace {
+  accounts?: {
+    oauth2?: {
+      initTokenClient: (options: {
+        client_id: string;
+        scope: string;
+        callback: (response: GoogleTokenResponse) => void;
+        error_callback: () => void;
+      }) => { requestAccessToken: () => void };
+    };
+  };
+}
+
+function getGoogleIdentity(): GoogleIdentityNamespace | undefined {
+  return (window as unknown as { google?: GoogleIdentityNamespace }).google;
 }
 
 export default function LoginPage() {
@@ -31,7 +49,7 @@ export default function LoginPage() {
       setError(null);
 
       // Google Maps도 window.google을 쓰므로 GIS 네임스페이스가 있는지로 로드 여부를 확인한다.
-      if (!window.google?.accounts?.oauth2) {
+      if (!getGoogleIdentity()?.accounts?.oauth2) {
         await new Promise<void>((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://accounts.google.com/gsi/client';
@@ -41,16 +59,25 @@ export default function LoginPage() {
         });
       }
 
-      const tokenClient = window.google?.accounts?.oauth2?.initTokenClient({
-        client_id: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '',
+      const oauth2 = getGoogleIdentity()?.accounts?.oauth2;
+      if (!oauth2) {
+        setError('Google Identity Services failed to load');
+        setLoading(false);
+        return;
+      }
+
+      const tokenClient = oauth2.initTokenClient({
+        client_id: config.auth.googleClientId,
         scope: 'openid email profile',
-        callback: async (response: any) => {
+        callback: async (response: GoogleTokenResponse) => {
           if (response.access_token) {
             try {
               await auth.loginWithGoogle(response.access_token);
               router.push('/');
-            } catch {
-              // admin이 아니면 auth.loginWithGoogle이 이미 /forbidden으로 보냈다.
+            } catch (loginError) {
+              if (!(loginError instanceof AdminForbiddenError)) {
+                setError(getApiErrorMessage(loginError) || 'Failed to sign in');
+              }
               setLoading(false);
             }
           } else if (response.error) {
@@ -65,7 +92,7 @@ export default function LoginPage() {
       });
 
       tokenClient.requestAccessToken();
-    } catch (err) {
+    } catch {
       setError('Failed to initialize Google sign-in');
       setLoading(false);
     }

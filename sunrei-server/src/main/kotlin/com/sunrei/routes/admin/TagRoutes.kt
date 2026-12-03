@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectTagService
 import com.sunrei.generated.dto.admin.CreateTagRequest
 import com.sunrei.generated.dto.admin.SpotSummaryDTO
 import com.sunrei.generated.dto.admin.TagWithSpots
@@ -17,10 +16,9 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.adminTagRoutes() {
+fun Route.adminTagRoutes(tagService: TagService) {
     route("/tags") {
         get {
-            val tagService: TagService = call.injectTagService()
             val nextToken = call.request.queryParameters["nextToken"]
             val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20
 
@@ -28,13 +26,11 @@ fun Route.adminTagRoutes() {
         }
 
         get("/search") {
-            val tagService: TagService = call.injectTagService()
             val q = call.request.queryParameters["q"] ?: ""
             call.respond(tagService.search(q).map { it.toDTO() })
         }
 
         get("/{id}") {
-            val tagService: TagService = call.injectTagService()
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -63,8 +59,7 @@ fun Route.adminTagRoutes() {
         }
 
         post {
-            val tagService: TagService = call.injectTagService()
-            try {
+            call.handleErrors {
                 val request = call.receive<CreateTagRequest>()
                 val created = tagService.create(
                     labelEn = request.labelEn,
@@ -72,17 +67,14 @@ fun Route.adminTagRoutes() {
                     description = request.description
                 )
                 call.respond(HttpStatusCode.Created, created.toDTO())
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
         put("/{id}") {
-            val tagService: TagService = call.injectTagService()
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
-            try {
+            call.handleErrors {
                 val request = call.receive<UpdateTagRequest>()
                 val updated = tagService.update(
                     id = id,
@@ -92,13 +84,10 @@ fun Route.adminTagRoutes() {
                 )
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Tag not found"))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
         delete("/{id}") {
-            val tagService: TagService = call.injectTagService()
             val id = call.parameters["id"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -108,7 +97,6 @@ fun Route.adminTagRoutes() {
         }
 
         delete("/{id}/spots/{spotId}") {
-            val tagService: TagService = call.injectTagService()
             val tagId = call.parameters["id"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing tag id parameter"))
             val spotId = call.parameters["spotId"]

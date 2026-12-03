@@ -2,7 +2,8 @@
 
 The renewal command checks registered playlists for new videos, extracts location
 candidates, and stores everything in the Sunrei DB through the admin YouTube
-API (`/admin/youtube/*`). No separate S3 JSON registry is maintained.
+API (`/admin/youtube/*`). Shared HTTP, SOPS secret loading, atomic JSON I/O,
+and Google Places matching guards live in `.claude/scripts/common/`.
 Candidates become Sunrei spots only when an admin
 approves them, so the command never changes a Sunrei itself.
 
@@ -99,8 +100,9 @@ verifying those remote records; they are not a playlist registry.
 Renewal reconciles text and successful-run writes through fresh video-detail
 GETs before POST and after uncertain responses. An acknowledged export receipt
 lets a retry finish the status update without reimporting candidates or
-overwriting intervening admin decisions. Run one collector at a time: this
-client check is not a server-side concurrent-writer uniqueness constraint.
+overwriting intervening admin decisions. Committed runs acquire an exclusive
+local lock (`common.atomic_io.acquire_lock`) to prevent overlapping runs on the
+same machine. Run one collector host at a time.
 A video left `PROCESSING` by an interrupted run is reset to `FAILED` after
 `--stale-hours` (default 24).
 
@@ -222,8 +224,14 @@ when timed evidence is unavailable, with scene time unknown. If all timed
 sources fail and metadata yields no candidates, the video stays failed for
 retry rather than being declared complete. Members-only skips take priority.
 Actual timed evidence at 0 produces `timestampSeconds: 0`. Metadata/comment
-quotes keep null times in artifacts; the unchanged admin evidence DTO uses
-0 as its legacy placeholder, while `timestampSeconds` remains null.
+quotes keep `startSeconds: null` in both local artifacts and the admin evidence
+DTO (`timestampSeconds` also remains null).
+
+Run the offline matching-guard regression suite with:
+
+```bash
+python3 .claude/scripts/youtube/eval_matching.py
+```
 
 ## Playlist covers
 

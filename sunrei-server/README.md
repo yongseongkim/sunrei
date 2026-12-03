@@ -12,7 +12,7 @@ Sunrei의 공개 API, 어드민 API, 로그인 API를 제공하는 Kotlin 서버
 
 ## 코드 위치
 
-- `Application.kt`, `Routing.kt`: 설정을 읽고 plugin과 route를 등록한다.
+- `Application.kt`, `Routing.kt`, `service/AppServices.kt`: 설정을 읽고 `AppServices`를 조립해 plugin과 route에 명시적으로 전달한다.
 - `routes/app/`: 인증 없이 쓰는 공개 API `/api/*`다.
 - `routes/admin/`: 어드민 API `/admin/*`이며, `role` claim이 `admin`인 JWT가 있어야 한다.
 - `auth/`: Google 로그인과 JWT 발급을 맡는 `/api/auth/*`다.
@@ -44,9 +44,12 @@ Flyway Gradle task는 `DB_URL`, `DB_USER`, `DB_PASSWORD` 환경 변수를 읽고
 
 ## 테스트
 
-`./gradlew test`는 실행 중인 Docker를 사용해 격리된 PostGIS DB를 띄우고 migration과 spot 순서 저장·조회·추가, 거리 정렬을 검증한다.
-운영 DB나 로컬 개발 DB는 사용하지 않는다.
-`StreetViewServiceTest`는 V7 JSONB 저장, 시점 범위, 공개 상태, 연결 변경 시 공개 제외, 기존 PUT 보존, 동시 revision 충돌과 HTTP 400/404/409, category 부분 수정·재사용을 검증한다.
+`./gradlew test`는 Kotlin `allWarningsAsErrors = true`로 빌드한 뒤 실행 중인 Docker의 격리된 PostGIS DB(`TestDatabase`)에서 `V1`–`V8` migration과 핵심 동작을 검증한다. 운영 DB나 로컬 개발 DB는 사용하지 않는다.
+
+- `OpenApiRouteContractTest`: `app-api-spec.yaml`·`admin-api-spec.yaml`과 Ktor 라우팅 트리의 1:1 일치를 검증한다.
+- `ServerRegressionTest`: 인증(`/api/auth/me`), 검색, S3 타임아웃, 멱등성, `V8` DB 제약, `StatusPages` 에러 매핑을 검증한다.
+- `StreetViewServiceTest`: V7 JSONB 저장, 시점 범위, 공개 상태, 연결 변경 시 공개 제외, 기존 PUT 보존, 동시 revision 충돌과 HTTP 400/404/409, category 부분 수정·재사용을 검증한다.
+- `InstagramServiceTest`, `YoutubeServiceTest`, `SpotOrderTest`: 수집 상태 전이, 승인/반려, spot 순서와 거리 정렬을 검증한다.
 
 ## 규칙
 

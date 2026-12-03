@@ -1,5 +1,7 @@
 package com.sunrei.database
 
+import com.sunrei.utils.IdPrefix
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import org.jetbrains.exposed.sql.Table
@@ -50,7 +52,7 @@ object YoutubePlaylistVideos : Table("youtube_playlist_video") {
     override val primaryKey = PrimaryKey(playlistId, videoId)
 }
 
-object YoutubeVideoTexts : ULIDTable("youtube_video_text", "YT") {
+object YoutubeVideoTexts : ULIDTable("youtube_video_text", IdPrefix.YOUTUBE_TEXT) {
     val videoId = varchar("video_id", 32).references(YoutubeVideos.id)
     val kind = varchar("kind", 32)
     val language = varchar("language", 16).nullable()
@@ -61,7 +63,7 @@ object YoutubeVideoTexts : ULIDTable("youtube_video_text", "YT") {
     val createdAt = timestamp("created_at")
 }
 
-object YoutubeExtractionRuns : ULIDTable("youtube_extraction_run", "YR") {
+object YoutubeExtractionRuns : ULIDTable("youtube_extraction_run", IdPrefix.YOUTUBE_RUN) {
     val videoId = varchar("video_id", 32).references(YoutubeVideos.id)
     val agent = varchar("agent", 32)
     val model = varchar("model", 64).nullable()
@@ -75,7 +77,7 @@ object YoutubeExtractionRuns : ULIDTable("youtube_extraction_run", "YR") {
     val createdAt = timestamp("created_at")
 }
 
-object YoutubeExtractedPlaces : ULIDTable("youtube_extracted_place", "YP") {
+object YoutubeExtractedPlaces : ULIDTable("youtube_extracted_place", IdPrefix.YOUTUBE_PLACE) {
     val runId = varchar("run_id", 32).references(YoutubeExtractionRuns.id)
     val videoId = varchar("video_id", 32).references(YoutubeVideos.id)
     val name = varchar("name", 255)
@@ -101,7 +103,7 @@ object YoutubeExtractedPlaces : ULIDTable("youtube_extracted_place", "YP") {
     val updatedAt = timestamp("updated_at")
 }
 
-object YoutubeVideoAttempts : ULIDTable("youtube_video_attempt", "YA") {
+object YoutubeVideoAttempts : ULIDTable("youtube_video_attempt", IdPrefix.YOUTUBE_ATTEMPT) {
     val videoId = varchar("video_id", 32).references(YoutubeVideos.id)
     val stage = varchar("stage", 64)
     val error = text("error")

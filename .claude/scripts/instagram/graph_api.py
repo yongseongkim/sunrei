@@ -18,8 +18,11 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import UA, sops_secret  # noqa: E402
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from common.admin_api import UA  # noqa: E402
+from common.sops import sops_secret  # noqa: E402
 
 GRAPH = "https://graph.facebook.com/v25.0"
 MEDIA_FIELDS = "id,permalink,timestamp,media_type,media_product_type,caption,like_count,comments_count"
@@ -96,11 +99,11 @@ class GraphApi:
                     log(f"Graph API rate limited (#{code}); waiting 10 minutes")
                     time.sleep(600)
                 elif code == 1 and "reduce the amount of data" in (payload.get("message") or ""):
-                    raise TooMuchData(payload.get("message"))
+                    raise TooMuchData(payload.get("message")) from error
                 elif code == 190:
-                    raise TokenExpired(f"Instagram token expired or invalid. Refresh it with: {REFRESH_HINT}")
+                    raise TokenExpired(f"Instagram token expired or invalid. Refresh it with: {REFRESH_HINT}") from error
                 else:
-                    raise RuntimeError(f"Graph API error #{code}: {payload.get('message')}")
+                    raise RuntimeError(f"Graph API error #{code}: {payload.get('message')}") from error
             except (urllib.error.URLError, TimeoutError) as error:
                 log(f"Graph API network error {error}; retrying in 1 minute")
                 time.sleep(60)

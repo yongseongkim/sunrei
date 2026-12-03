@@ -1,8 +1,8 @@
 package com.sunrei.service
 
+import com.sunrei.TestDatabase
 import com.sunrei.generated.dto.admin.*
 import com.sunrei.model.PlaceCategory as ModelCategory
-import com.sunrei.di.ServiceLocator
 import com.sunrei.routes.admin.adminPlaceRoutes
 import com.sunrei.routes.admin.adminSunreiRoutes
 import io.ktor.client.request.*
@@ -16,15 +16,10 @@ import io.ktor.server.testing.testApplication
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.flywaydb.core.Flyway
-import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.transactions.transaction
 import org.junit.Test
 import org.junit.Before
 import org.junit.BeforeClass
-import org.junit.AfterClass
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -35,14 +30,9 @@ class StreetViewServiceTest {
     private val sunreis = SunreiService(places, TagService("test-secret"), "test-secret")
     private val views = StreetViewService()
     companion object {
-        private val postgres = PostgreSQLContainer(DockerImageName.parse("postgis/postgis:16-3.4-alpine").asCompatibleSubstituteFor("postgres"))
-            .withCreateContainerCmdModifier { it.withPlatform("linux/amd64") }
         @BeforeClass @JvmStatic fun start() {
-            postgres.start()
-            Flyway.configure().dataSource(postgres.jdbcUrl, postgres.username, postgres.password).locations("classpath:db/migration").load().migrate()
-            Database.connect(postgres.jdbcUrl, driver = "org.postgresql.Driver", user = postgres.username, password = postgres.password)
+            TestDatabase.connect()
         }
-        @AfterClass @JvmStatic fun stop() { postgres.stop() }
     }
     @Before fun seed() { transaction {
         exec("TRUNCATE source, place, tag CASCADE")
@@ -139,11 +129,9 @@ class StreetViewServiceTest {
     }
     @Test fun `HTTP contract rejects malformed fields preserves partial category and returns revision conflicts`() = testApplication {
         val sunrei = create(); val spot = sunrei.spots.single()
-        ServiceLocator.placeService = places
-        ServiceLocator.sunreiService = sunreis
         application {
             install(ContentNegotiation) { json() }
-            routing { route("/admin") { adminSunreiRoutes(); adminPlaceRoutes() } }
+            routing { route("/admin") { adminSunreiRoutes(sunreis, views); adminPlaceRoutes(places) } }
         }
         val path = "/admin/sunreis/${sunrei.id}/spots/${spot.id}/street-view"
         val initial = client.get(path)

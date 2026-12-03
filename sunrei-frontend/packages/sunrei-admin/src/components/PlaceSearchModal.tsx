@@ -1,7 +1,7 @@
 'use client';
 
-import { PlaceCategorySelect } from '@/components/PlaceCategorySelect';
 import { PlaceInput } from '@/api/admin';
+import { PlaceCategorySelect } from '@/components/PlaceCategorySelect';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -24,27 +24,55 @@ interface PlaceSearchModalProps {
   initialPlace?: PlaceInput;
 }
 
+const DEFAULT_CENTER = { lat: 35.6762, lng: 139.6503 }; // 도쿄
+
+function hasValidCoordinates(place: PlaceInput | null | undefined): place is PlaceInput {
+  return (
+    place != null &&
+    Number.isFinite(place.latitude) &&
+    Number.isFinite(place.longitude) &&
+    place.latitude >= -90 &&
+    place.latitude <= 90 &&
+    place.longitude >= -180 &&
+    place.longitude <= 180
+  );
+}
+
+function extractPlaceNameFromGeocode(
+  result: google.maps.GeocoderResult,
+  fallback: string,
+): string {
+  const comps = result.address_components;
+  if (!comps) return fallback;
+  const poi = comps.find(
+    (comp) =>
+      comp.types.includes('point_of_interest') ||
+      comp.types.includes('establishment'),
+  );
+  if (poi) return poi.long_name;
+  const locality = comps.find(
+    (comp) =>
+      comp.types.includes('locality') || comp.types.includes('sublocality'),
+  );
+  return locality ? locality.long_name : fallback;
+}
+
 export default function PlaceSearchModal({
   isOpen,
   onClose,
   onPlaceSelect,
   initialPlace,
 }: PlaceSearchModalProps) {
-  const [selectedPlace, setSelectedPlace] = useState<PlaceInput>(
-    initialPlace || {
-      name: '',
-      address: '',
-      latitude: 0,
-      longitude: 0,
-      googleMapsId: null,
-    },
+  const [selectedPlace, setSelectedPlace] = useState<PlaceInput | null>(
+    hasValidCoordinates(initialPlace) ? initialPlace : null,
   );
-  const [mapCenter, setMapCenter] = useState({ lat: 35.6762, lng: 139.6503 }); // 도쿄
+  const [mapCenter, setMapCenter] = useState(DEFAULT_CENTER);
   const [mapZoom, setMapZoom] = useState(14);
   const [addressSearchInput, setAddressSearchInput] = useState('');
   const [latInput, setLatInput] = useState('');
   const [lngInput, setLngInput] = useState('');
   const [map, setMap] = useState<google.maps.Map | null>(null);
+  const mapRef = useRef<google.maps.Map | null>(null);
   const searchBoxRef = useRef<google.maps.places.SearchBox | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const geocoder = useRef<google.maps.Geocoder | null>(null);
@@ -53,6 +81,11 @@ export default function PlaceSearchModal({
   useEffect(() => {
     initialPlaceRef.current = initialPlace;
   }, [initialPlace]);
+
+  const handleMapLoad = (loadedMap: google.maps.Map) => {
+    mapRef.current = loadedMap;
+    setMap(loadedMap);
+  };
 
   useEffect(() => {
     if (isOpen) {
@@ -65,22 +98,13 @@ export default function PlaceSearchModal({
       }
 
       const initial = initialPlaceRef.current;
-      if (initial?.latitude && initial?.longitude) {
-        setMapCenter({
-          lat: initial.latitude,
-          lng: initial.longitude,
-        });
+      if (hasValidCoordinates(initial)) {
+        setMapCenter({ lat: initial.latitude, lng: initial.longitude });
         setSelectedPlace(initial);
         setMapZoom(16);
       } else {
-        setSelectedPlace({
-          name: '',
-          address: '',
-          latitude: 0,
-          longitude: 0,
-          googleMapsId: null,
-        });
-        setMapCenter({ lat: 35.6762, lng: 139.6503 }); // 도쿄
+        setSelectedPlace(null);
+        setMapCenter(DEFAULT_CENTER);
         setMapZoom(14);
       }
     }
@@ -115,10 +139,8 @@ export default function PlaceSearchModal({
         });
 
         setMapCenter({ lat, lng });
-        if (map) {
-          map.setCenter({ lat, lng });
-          map.setZoom(16);
-        }
+        map.setCenter({ lat, lng });
+        map.setZoom(16);
       });
 
       return () => {
@@ -126,6 +148,32 @@ export default function PlaceSearchModal({
       };
     }
   }, [map, isOpen]);
+
+  const reverseGeocodeToPlace = (lat: number, lng: number, fallbackName: string, fallbackAddress: string) => {
+    if (!geocoder.current) {
+      geocoder.current = new google.maps.Geocoder();
+    }
+    geocoder.current.geocode({ location: { lat, lng }, language: 'ko' }, (results, status) => {
+      if (status === 'OK' && results && results[0]) {
+        const result = results[0];
+        setSelectedPlace({
+          name: extractPlaceNameFromGeocode(result, fallbackName),
+          address: result.formatted_address || fallbackAddress,
+          latitude: lat,
+          longitude: lng,
+          googleMapsId: null,
+        });
+      } else {
+        setSelectedPlace({
+          name: fallbackName,
+          address: fallbackAddress,
+          latitude: lat,
+          longitude: lng,
+          googleMapsId: null,
+        });
+      }
+    });
+  };
 
   const handleMapClick = (e: google.maps.MapMouseEvent) => {
     if (!e.latLng) return;
@@ -135,9 +183,10 @@ export default function PlaceSearchModal({
 
     // 지도의 가게 아이콘을 누르면 그 장소의 Google place ID까지 가져오고, 빈 곳을 누르면 주소만 찾는다.
     const placeId = 'placeId' in e ? (e as google.maps.IconMouseEvent).placeId : null;
-    if (placeId && map) {
+    const activeMap = mapRef.current ?? map;
+    if (placeId && activeMap) {
       e.stop();
-      new google.maps.places.PlacesService(map).getDetails(
+      new google.maps.places.PlacesService(activeMap).getDetails(
         { placeId, fields: ['name', 'formatted_address', 'geometry', 'place_id'] },
         (place, status) => {
           if (status !== google.maps.places.PlacesServiceStatus.OK || !place) return;
@@ -154,61 +203,15 @@ export default function PlaceSearchModal({
       return;
     }
 
-    if (!geocoder.current) {
-      geocoder.current = new google.maps.Geocoder();
-    }
-
-    geocoder.current.geocode(
-      { location: { lat, lng }, language: 'ko' },
-      (results, status) => {
-        if (status === 'OK' && results && results[0]) {
-          const result = results[0];
-          let placeName = 'Selected Location';
-
-          if (result.address_components) {
-            const pointOfInterest = result.address_components.find(
-              (comp) =>
-                comp.types.includes('point_of_interest') ||
-                comp.types.includes('establishment'),
-            );
-            const locality = result.address_components.find(
-              (comp) =>
-                comp.types.includes('locality') ||
-                comp.types.includes('sublocality'),
-            );
-
-            if (pointOfInterest) {
-              placeName = pointOfInterest.long_name;
-            } else if (locality) {
-              placeName = locality.long_name;
-            }
-          }
-
-          setSelectedPlace({
-            name: placeName,
-            address: result.formatted_address || '',
-            latitude: lat,
-            longitude: lng,
-            googleMapsId: null,
-          });
-        } else {
-          setSelectedPlace({
-            name: 'Selected Location',
-            address: '',
-            latitude: lat,
-            longitude: lng,
-            googleMapsId: null,
-          });
-        }
-      },
-    );
+    reverseGeocodeToPlace(lat, lng, 'Selected Location', '');
   };
 
   // 검색창에서 제안을 고르지 않고 Search를 누르면 입력한 말로 찾아 첫 결과를 고른다.
   const handleAddressSearch = () => {
     const query = addressSearchInput.trim();
-    if (!query || !map) return;
-    new google.maps.places.PlacesService(map).textSearch({ query }, (results, status) => {
+    const activeMap = mapRef.current ?? map;
+    if (!query || !activeMap) return;
+    new google.maps.places.PlacesService(activeMap).textSearch({ query }, (results, status) => {
       const place = results?.[0];
       const location = place?.geometry?.location;
       if (status !== google.maps.places.PlacesServiceStatus.OK || !place || !location) return;
@@ -222,75 +225,27 @@ export default function PlaceSearchModal({
         googleMapsId: place.place_id ?? null,
       });
       setMapCenter({ lat, lng });
-      map.setCenter({ lat, lng });
-      map.setZoom(16);
+      activeMap.setCenter({ lat, lng });
+      activeMap.setZoom(16);
     });
   };
 
   const handleCoordinateSearch = () => {
     const lat = parseFloat(latInput);
     const lng = parseFloat(lngInput);
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
-
-      if (!geocoder.current) {
-        geocoder.current = new google.maps.Geocoder();
-      }
-
-      geocoder.current.geocode(
-        { location: { lat, lng }, language: 'ko' },
-        (results, status) => {
-          if (status === 'OK' && results && results[0]) {
-            const result = results[0];
-            let placeName = 'Custom Location';
-
-            if (result.address_components) {
-              const pointOfInterest = result.address_components.find(
-                (comp) =>
-                  comp.types.includes('point_of_interest') ||
-                  comp.types.includes('establishment'),
-              );
-              const locality = result.address_components.find(
-                (comp) =>
-                  comp.types.includes('locality') ||
-                  comp.types.includes('sublocality'),
-              );
-
-              if (pointOfInterest) {
-                placeName = pointOfInterest.long_name;
-              } else if (locality) {
-                placeName = locality.long_name;
-              }
-            }
-
-            setSelectedPlace({
-              name: placeName,
-              address: result.formatted_address || `${lat}, ${lng}`,
-              latitude: lat,
-              longitude: lng,
-              googleMapsId: null,
-            });
-          } else {
-            setSelectedPlace({
-              name: 'Custom Location',
-              address: `${lat}, ${lng}`,
-              latitude: lat,
-              longitude: lng,
-              googleMapsId: null,
-            });
-          }
-        },
-      );
-
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      reverseGeocodeToPlace(lat, lng, 'Custom Location', `${lat}, ${lng}`);
       setMapCenter({ lat, lng });
-      if (map) {
-        map.setCenter({ lat, lng });
-        map.setZoom(16);
+      const activeMap = mapRef.current ?? map;
+      if (activeMap) {
+        activeMap.setCenter({ lat, lng });
+        activeMap.setZoom(16);
       }
     }
   };
 
   const handleSave = () => {
-    if (selectedPlace.latitude && selectedPlace.longitude) {
+    if (hasValidCoordinates(selectedPlace) && selectedPlace.name.trim() && selectedPlace.address.trim()) {
       onPlaceSelect(selectedPlace);
       onClose();
     }
@@ -306,7 +261,7 @@ export default function PlaceSearchModal({
     onClose();
   };
 
-  const hasPoint = !!selectedPlace.latitude && !!selectedPlace.longitude;
+  const hasPoint = hasValidCoordinates(selectedPlace);
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
@@ -371,7 +326,7 @@ export default function PlaceSearchModal({
               center={mapCenter}
               zoom={mapZoom}
               onClick={handleMapClick}
-              onLoad={setMap}
+              onLoad={handleMapLoad}
               markers={
                 hasPoint
                   ? [{ position: { lat: selectedPlace.latitude, lng: selectedPlace.longitude } }]
@@ -395,8 +350,9 @@ export default function PlaceSearchModal({
                 <Label htmlFor="name">Name</Label>
                 <Input
                   id="name"
-                  value={selectedPlace.name || ''}
-                  onChange={(e) => setSelectedPlace({ ...selectedPlace, name: e.target.value })}
+                  value={selectedPlace?.name ?? ''}
+                  disabled={!selectedPlace}
+                  onChange={(e) => selectedPlace && setSelectedPlace({ ...selectedPlace, name: e.target.value })}
                   placeholder="Place name"
                   className="bg-background"
                 />
@@ -405,16 +361,21 @@ export default function PlaceSearchModal({
                 <Label htmlFor="address">Address</Label>
                 <Input
                   id="address"
-                  value={selectedPlace.address || ''}
-                  onChange={(e) => setSelectedPlace({ ...selectedPlace, address: e.target.value })}
+                  value={selectedPlace?.address ?? ''}
+                  disabled={!selectedPlace}
+                  onChange={(e) => selectedPlace && setSelectedPlace({ ...selectedPlace, address: e.target.value })}
                   placeholder="Address"
                   className="bg-background"
                 />
               </div>
             </div>
-            <PlaceCategorySelect value={selectedPlace.category} disabled={!!selectedPlace.id} onChange={category => setSelectedPlace({ ...selectedPlace, category })} />
+            <PlaceCategorySelect
+              value={selectedPlace?.category}
+              disabled={!selectedPlace || !!selectedPlace.id}
+              onChange={(category) => selectedPlace && setSelectedPlace({ ...selectedPlace, category })}
+            />
             <p className="text-xs text-muted-foreground">Existing places keep their saved category. Edit them in Places.</p>
-            {selectedPlace.googleMapsId && (
+            {selectedPlace?.googleMapsId && (
               <p className="text-xs text-muted-foreground">
                 Results follow the browser language — fix the name/address here before adding.
               </p>
@@ -426,7 +387,7 @@ export default function PlaceSearchModal({
             <Input
               id="google-place-id"
               readOnly
-              value={selectedPlace.googleMapsId ?? ''}
+              value={selectedPlace?.googleMapsId ?? ''}
               placeholder="Not linked: pick a search result or a place icon on the map"
               className="bg-muted font-mono text-xs shadow-none"
             />
@@ -439,7 +400,7 @@ export default function PlaceSearchModal({
           </Button>
           <Button
             onClick={handleSave}
-            disabled={!selectedPlace.name || !selectedPlace.address || !hasPoint}
+            disabled={!hasPoint || !selectedPlace.name.trim() || !selectedPlace.address.trim()}
           >
             Add Location
           </Button>

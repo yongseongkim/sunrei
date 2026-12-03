@@ -8,11 +8,10 @@ URL has both v= and list=, the playlist is used; pass --video to force the singl
 --videos selects which playlist entries to keep (1-based indices or first:N; default all).
 Writes .claude/workspace/youtube/{ID}/video_info.json in the schema the other skills expect.
 """
-import json
 import sys
 import urllib.parse
 
-from _common import WS_ROOT, http_json, load_google_api_key
+from _common import WS_ROOT, http_json, load_google_api_key, write_json_atomic
 from youtube_data import best_thumbnail
 
 API = "https://www.googleapis.com/youtube/v3"
@@ -154,7 +153,7 @@ def main():
     ws = WS_ROOT / out_id
     ws.mkdir(parents=True, exist_ok=True)
     out = ws / "video_info.json"
-    json.dump(info, open(out, "w"), ensure_ascii=False, indent=2)
+    write_json_atomic(out, info)
     print(f"saved -> {out}")
 
 

@@ -21,8 +21,11 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import UA, sops_secret  # noqa: E402
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from common.admin_api import UA  # noqa: E402
+from common.sops import sops_secret  # noqa: E402
 
 GRAPH = "https://graph.facebook.com/v25.0"
 KST = timezone(timedelta(hours=9))

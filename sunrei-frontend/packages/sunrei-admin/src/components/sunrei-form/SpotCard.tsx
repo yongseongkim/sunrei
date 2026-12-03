@@ -14,17 +14,9 @@ import {
   UseFormSetValue,
   UseFormWatch,
 } from 'react-hook-form';
-import { SunreiFormValue } from '@/lib/schemas';
+import { MAX_SPOT_IMAGES, SunreiFormValue } from '@/lib/schemas';
+import { youtubeThumbnail } from '@/lib/sunrei-thumbnails';
 import { cn } from '@/lib/utils';
-
-// watch, youtu.be, embed, shorts 형식의 URL에서 썸네일에 쓸 영상 id만 뽑는다.
-function youtubeVideoId(url?: string | null): string | null {
-  if (!url) return null;
-  const m = url.match(
-    /(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/,
-  );
-  return m ? m[1] : null;
-}
 
 interface SpotCardProps {
   onOpenRoadview: () => void;
@@ -63,10 +55,10 @@ export default function SpotCard({
   errors,
 }: SpotCardProps) {
   const hasError = !!(errors?.title || errors?.sourceLink || errors?.place);
-  const videoId = youtubeVideoId(watch(`spots.${index}.sourceLink` as const));
+  const link = watch(`spots.${index}.sourceLink` as const);
+  const ytThumb = youtubeThumbnail(link);
   // YouTube가 아니면 spot의 첫 이미지(Instagram 게시물 이미지 등)를 썸네일로 보여 준다.
   const firstImage = watch(`spots.${index}.images` as const)?.[0];
-  const link = watch(`spots.${index}.sourceLink` as const);
   return (
     <Card className={cn('gap-3 p-4', hasError && 'border-destructive')}>
       <div className="flex items-center gap-2">
@@ -88,10 +80,10 @@ export default function SpotCard({
 
       <div className="grid grid-cols-[180px_minmax(0,1fr)] gap-3.5">
         <div className="space-y-2">
-          {videoId ? (
+          {ytThumb ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
-              src={`https://img.youtube.com/vi/${videoId}/mqdefault.jpg`}
+              src={ytThumb}
               alt="Video thumbnail"
               className="aspect-video w-full rounded-md border object-cover"
             />
@@ -173,7 +165,7 @@ export default function SpotCard({
         images={watch(`spots.${index}.images`) || []}
         onChange={(newImages) => setValue(`spots.${index}.images`, newImages)}
         label="Spot Images"
-        maxImages={5}
+        maxImages={MAX_SPOT_IMAGES}
         compact
       />
     </Card>

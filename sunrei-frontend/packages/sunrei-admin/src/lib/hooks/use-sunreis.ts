@@ -101,8 +101,9 @@ export function useSetSunreiPublished() {
       const response = await adminApi.updateSunrei(id, { published });
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: sunreiKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: sunreiKeys.detail(variables.id) });
     },
   });
 }
@@ -114,8 +115,9 @@ export function useDeleteSunrei() {
       await adminApi.deleteSunrei(id);
       return id;
     },
-    onSuccess: () => {
+    onSuccess: (deletedId) => {
       queryClient.invalidateQueries({ queryKey: sunreiKeys.lists() });
+      queryClient.removeQueries({ queryKey: sunreiKeys.detail(deletedId) });
     },
   });
 }

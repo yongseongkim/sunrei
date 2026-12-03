@@ -10,10 +10,10 @@ import com.sunrei.generated.dto.app.PlaceDTO
 import com.sunrei.generated.dto.app.PlaceSearchHitDTO
 import com.sunrei.generated.dto.app.SearchResult
 import com.sunrei.generated.dto.app.SourceDTO
-import com.sunrei.generated.dto.app.SourceType as AppSourceType
 import com.sunrei.generated.dto.app.SunreiSummaryDTO
 import com.sunrei.model.Place
 import com.sunrei.model.SourceType
+import com.sunrei.routes.app.converter.toDtoType
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.and
@@ -29,27 +29,35 @@ class SearchService {
     fun search(q: String, centerLat: Double?, centerLng: Double?): SearchResult = transaction {
         val term = "%${q.lowercase()}%"
 
-        val publishedPlaceIds = (SunreiSpots innerJoin Sunreis)
+        val publishedPlaceIds = (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId)
             .select {
                 (SunreiSpots.deletedAt.isNull()) and (Sunreis.deletedAt.isNull()) and
-                    (Sunreis.publishedAt.isNotNull())
+                    (Sunreis.publishedAt.isNotNull()) and (Sources.deletedAt.isNull())
             }
             .map { it[SunreiSpots.placeId] }
             .distinct()
 
+        val distAlias = if (centerLat != null && centerLng != null)
+            StDistanceMeters(Places.geom, centerLng, centerLat).alias("dist") else null
+
         val placeRows = if (publishedPlaceIds.isNotEmpty()) {
-            Places.select {
+            val baseQuery = if (distAlias != null) {
+                Places.slice(Places.columns + distAlias)
+            } else {
+                Places.slice(Places.columns)
+            }
+            baseQuery.select {
                 (Places.deletedAt.isNull()) and (Places.id inList publishedPlaceIds) and
                     ((Places.name.lowerCase() like term) or (Places.address.lowerCase() like term))
+            }.let { q ->
+                if (distAlias != null) q.orderBy(distAlias to SortOrder.ASC) else q
             }.limit(20).toList()
         } else emptyList()
 
         val placeHitIds = placeRows.map { it[Places.id] }
         val spotCountByPlace = countSpotsByPlace(placeHitIds)
         val sourceCountByPlace = countSourcesByPlace(placeHitIds)
-        val distAlias = if (centerLat != null && centerLng != null)
-            StDistanceMeters(Places.geom, centerLng, centerLat).alias("dist") else null
 
         val places = placeRows.map { row ->
             val id = row[Places.id]
@@ -57,7 +65,7 @@ class SearchService {
                 place = row.toPlace().toPlaceDTO(),
                 mentionCount = spotCountByPlace[id] ?: 0,
                 sourceCount = sourceCountByPlace[id] ?: 0,
-                distanceMeters = if (distAlias != null) row.getOrNull(distAlias) else null
+                distanceMeters = if (distAlias != null) row[distAlias] else null
             )
         }
 
@@ -74,7 +82,7 @@ class SearchService {
                 val st = SourceType.valueOf(row[Sources.type])
                 SourceDTO(
                     id = row[Sources.id],
-                    type = AppSourceType.valueOf(st.name),
+                    type = st.toDtoType(),
                     name = row[Sources.name],
                     nameEn = row[Sources.nameEn],
                     nameKo = row[Sources.nameKo],
@@ -89,10 +97,14 @@ class SearchService {
         val sunreiRows = (Sunreis innerJoin Sources)
             .select {
                 (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull()) and
                     ((Sunreis.title.lowerCase() like term) or (Sunreis.summary.lowerCase() like term))
             }
             .orderBy(Sunreis.createdAt to SortOrder.DESC)
             .limit(20).toList()
+
+        val sunreiIds = sunreiRows.map { it[Sunreis.id] }
+        val spotCountBySunrei = countSpotsBySunrei(sunreiIds)
 
         // 저장된 이미지가 없는 Sunrei는 첫 spot의 YouTube 썸네일을 대신 쓴다.
         // 시리즈 Sunrei의 link는 플레이리스트라 썸네일을 하나로 정할 수 없지만, spot은 개별 영상 URL을 가진다.
@@ -120,12 +132,12 @@ class SearchService {
                 id = row[Sunreis.id],
                 sourceId = row[Sunreis.sourceId],
                 sourceName = row[Sources.name],
-                sourceType = AppSourceType.valueOf(st.name),
+                sourceType = st.toDtoType(),
                 title = row[Sunreis.title],
                 summary = row[Sunreis.summary],
                 link = row[Sunreis.link],
                 images = stored.ifEmpty { listOfNotNull(thumbBySunrei[row[Sunreis.id]]) },
-                spotCount = 0,
+                spotCount = spotCountBySunrei[row[Sunreis.id]] ?: 0,
                 placeCount = null, areaCount = null, nearestDistanceMeters = null
             )
         }
@@ -135,21 +147,34 @@ class SearchService {
 
     private fun countSpotsByPlace(placeIds: List<String>): Map<String, Int> {
         if (placeIds.isEmpty()) return emptyMap()
-        return SunreiSpots.slice(SunreiSpots.placeId, SunreiSpots.id.count())
+        return (SunreiSpots innerJoin Sunreis innerJoin Sources)
+            .slice(SunreiSpots.placeId, SunreiSpots.id.count())
             .select {
-                (SunreiSpots.placeId inList placeIds) and (SunreiSpots.deletedAt.isNull())
+                (SunreiSpots.placeId inList placeIds) and (SunreiSpots.deletedAt.isNull()) and
+                    (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
             }
             .groupBy(SunreiSpots.placeId)
             .associate { it[SunreiSpots.placeId] to it[SunreiSpots.id.count()].toInt() }
     }
 
+    private fun countSpotsBySunrei(sunreiIds: List<String>): Map<String, Int> {
+        if (sunreiIds.isEmpty()) return emptyMap()
+        return SunreiSpots
+            .slice(SunreiSpots.sunreiId, SunreiSpots.id.count())
+            .select { (SunreiSpots.sunreiId inList sunreiIds) and (SunreiSpots.deletedAt.isNull()) }
+            .groupBy(SunreiSpots.sunreiId)
+            .associate { it[SunreiSpots.sunreiId] to it[SunreiSpots.id.count()].toInt() }
+    }
+
     private fun countSourcesByPlace(placeIds: List<String>): Map<String, Int> {
         if (placeIds.isEmpty()) return emptyMap()
-        return (SunreiSpots innerJoin Sunreis)
+        return (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId, Sunreis.sourceId)
             .select {
                 (SunreiSpots.placeId inList placeIds) and (SunreiSpots.deletedAt.isNull()) and
-                    (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull())
+                    (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
             }
             .map { it[SunreiSpots.placeId] to it[Sunreis.sourceId] }
             .distinct()

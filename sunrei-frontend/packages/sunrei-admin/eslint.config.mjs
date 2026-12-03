@@ -18,11 +18,23 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "src/api/admin/**",
     ],
   },
   {
     rules: {
-      "@typescript-eslint/no-explicit-any": "warn",
+      "@typescript-eslint/no-explicit-any": "error",
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["*sunrei-app*"],
+              message: "sunrei-admin and sunrei-app do not share code.",
+            },
+          ],
+        },
+      ],
     },
   },
 ];

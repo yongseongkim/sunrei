@@ -1,13 +1,15 @@
 package com.sunrei
 
 import com.sunrei.config.DatabaseConfig
+import com.sunrei.di.buildAppServices
 import com.sunrei.plugins.configureAuthentication
-import com.sunrei.di.configureDI
+import com.sunrei.plugins.configureStatusPages
 import com.typesafe.config.ConfigFactory
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationStopped
 import io.ktor.server.application.install
 import io.ktor.server.application.log
 import io.ktor.server.config.HoconApplicationConfig
@@ -18,7 +20,6 @@ import io.ktor.server.netty.Netty
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
-import io.ktor.server.plugins.di.DI
 import kotlinx.serialization.json.Json
 import org.slf4j.event.Level
 
@@ -50,10 +51,14 @@ fun Application.module() {
 
     val isDevelopment = config.propertyOrNull("ktor.deployment.watch")?.getList()?.isNotEmpty() == true
 
-    DatabaseConfig.init(config)
+    val dataSource = DatabaseConfig.init(config)
+    val services = buildAppServices(config)
+    configureStatusPages()
 
-    install(DI)
-    configureDI()
+    monitor.subscribe(ApplicationStopped) {
+        services.close()
+        runCatching { dataSource.close() }
+    }
 
     install(ContentNegotiation) {
         json(Json {
@@ -107,5 +112,5 @@ fun Application.module() {
 
     configureAuthentication(config)
 
-    configureRouting()
+    configureRouting(services)
 }

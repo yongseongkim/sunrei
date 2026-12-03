@@ -23,26 +23,27 @@ Sunrei의 Next.js 앱 두 개를 담은 pnpm workspace다.
   스펙을 고치고 codegen을 다시 돌린다.
 - openapi-generator-cli는 generator jar를 실행하므로 codegen에는 Java가 필요하다.
 - sunrei-server도 같은 스펙에서 DTO를 생성하므로 스펙을 바꾸면 양쪽을 함께 다시 생성한다.
-- `POST /api/auth/google`은 스펙에 없어서 두 앱 모두 axios로 직접 호출한다.
+- `POST /api/auth/google`과 `GET /api/auth/me`도 `app-api-spec.yaml`에 정의되어 있으며, 생성된 DTO(`GoogleAuthRequest`, `AuthResponse`, `UserDTO`)를 사용한다.
 
 ## 실행과 검증
 
-pnpm 11을 쓴다.
+pnpm 10을 쓴다.
 
 ```bash
 pnpm install
 pnpm dev:app
 pnpm dev:admin
-pnpm build
+pnpm typecheck
 pnpm lint
-pnpm --filter sunrei-app test
+pnpm test
+pnpm build
 pnpm codegen
 ```
 
 - 개발 서버는 sunrei-app이 3000번, sunrei-admin이 3001번 포트를 쓴다.
   `pnpm dev`는 둘을 함께 띄운다.
-- 방문 기록 회귀 테스트는 테스트가 있는 앱의 `test` 명령으로 실행한다.
-  `next build`가 타입 검사를 하고, `next.config.ts`가 빌드 중 ESLint를 끄므로 lint는 `pnpm lint`로 따로 돌린다.
+- `pnpm typecheck`, `pnpm lint`(`--max-warnings 0`), `pnpm test`, `pnpm build`, `pnpm codegen`은 CI(`.github/workflows/ci.yml`)에서도 모두 실행한다.
+  두 앱 모두 `strict: true`이며 `next build` 중 ESLint와 타입 검사를 그대로 수행한다.
 - 환경 변수는 각 패키지의 `.env.local`에 두며 이 파일은 git에 올리지 않는다.
 - 두 앱 모두 `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`를 읽는다.
   `NEXT_PUBLIC_API_URL`이 없으면 `http://localhost:3030`으로 요청한다.
@@ -54,13 +55,12 @@ pnpm codegen
 
 ## 로그인
 
-- 두 앱 모두 Google Identity Services의 token client로 받은 access token을 `POST /api/auth/google`의 `idToken` 필드에 담아 보낸다.
+- 두 앱 모두 Google Identity Services의 token client로 받은 access token을 `POST /api/auth/google`의 `accessToken` 필드에 담아 보낸다.
   서버는 이 값으로 Google userinfo를 조회한 뒤 JWT와 사용자 정보를 돌려준다.
 - sunrei-app은 JWT와 사용자 정보를 localStorage에 둔다.
   로그인해야 쓸 수 있는 기능은 없다.
 - sunrei-admin은 role이 admin인 사용자의 JWT만 `adminToken` cookie에 저장하고, 그 밖의 사용자는 `/forbidden`으로 보낸다.
-- admin 화면 접근은 클라이언트가 cookie 유무로만 확인하고, `src/middleware.ts`는 요청을 그대로 통과시킨다.
-  `/admin/*` API 권한은 서버가 JWT의 role로 확인한다.
+- admin 화면 접근은 클라이언트(`AuthGuard`)가 cookie와 `/api/auth/me` 검증으로 확인하며, `/admin/*` API 권한은 서버가 JWT의 role로 확인한다. 401 응답 시 공유 `axiosInstance` 인터셉터가 쿠키를 비우고 `/login`으로 보낸다.
 
 ## sunrei-app
 
@@ -123,19 +123,21 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 
 코드 위치는 다음과 같다.
 
-- `src/stores/`: `map-store`는 모드, 불러온 영역, 지도 인스턴스를, `ui-store`는 패널, 검색, 미리보기를, `filter-store`는 선택한 태그를 가진다.
+- `src/domain/map.ts`: 지도 모드·오버레이 타입, 패널 우선순위(`resolveActivePanel`), 태그 흐림 판정, 거리 포맷, 미리보기 spot 묶기가 있다.
+- `src/stores/`: `map-store`는 모드, 불러온 영역, 지도 인스턴스를, `ui-store`는 패널, 단일 `overlay`(검색/필터/로그인), 미리보기를, `filter-store`는 선택한 태그를 가진다.
 - `src/hooks/use-map.ts`: 지도와 상세 조회, 태그 필터 selector가 있다.
-  deep link와 방문 기록 연결은 `use-deep-link.ts`, 기록·URL·뒤로가기 규칙은 `src/lib/navigation-history.ts`, Google Places와 Geocoding 호출은 `use-google-places.ts`에 있다.
+  deep link와 방문 기록 연결은 `use-deep-link.ts`, 기록·URL·뒤로가기 규칙은 `src/lib/navigation-history.ts`, Google Places와 Geocoding 호출(TanStack Query 캐시 포함)은 `use-google-places.ts`에 있다.
 - `src/components/`: `map-view.tsx`는 OverlayView 핀을, `panels.tsx`는 검색, 장소 상세, 미리보기를 그린다.
-  `source-channel.tsx`는 채널 화면, `desktop/`과 `mobile/`은 화면별 배치, `wf/`는 작은 공용 UI다.
-- `/dev`는 백엔드 없이 PlaceCard 상태를 눈으로 확인하는 개발용 페이지다.
+  `source-channel.tsx`는 채널 화면, `desktop/`과 `mobile/`은 화면별 배치, `wf/`는 작은 공용 UI(`SheetModal` 포함)다.
+- `/dev`는 개발 환경에서만 열리는 PlaceCard 시각 확인 페이지다(`NODE_ENV === 'production'`에서는 404).
 
 ## sunrei-admin
 
 - 메뉴는 Content(`/sunreis`), Channels / Sources(`/sources`), Places(`/places`), Tags(`/tags`)이며 `/`는 `/sunreis`로 보낸다.
   사이드바는 접으면 아이콘 줄로 남고(`collapsible="icon"`), 상단 바에 "Sunrei Admin › 화면" 경로를 보여 준다.
-- 어드민은 Tailwind 3.4를 쓴다. shadcn 부품을 새로 가져오면 Tailwind 4 문법(`w-(--var)`, `size-8!`, `--spacing()`)을 3.4 문법(`w-[var(--var)]`, `!size-8`)으로 바꿔야 동작한다.
+- 어드민은 Tailwind 3.4를 쓴다. `tests/tailwind-v3-syntax.test.mjs`가 Tailwind 4 전용 문법(`w-(--var)`, `size-8!`, `--spacing()` 등) 유입을 `pnpm test`에서 차단한다.
   `aria-invalid:` 변형은 3.4에 없어서 `tailwind.config.ts`의 plugin으로 정의해 두었으므로, 오류 칸은 `aria-invalid`만 붙이면 빨간 테두리가 된다.
+- Source 타입 메타데이터(`SOURCE_TYPE_META`, `isLinkOutSource`)는 `src/lib/source-types.ts` 한 곳에서 관리하며, `tests/schemas.test.mjs`가 OpenAPI `SourceType` enum 및 zod 스키마 계약을 검증한다.
 - 목록 화면(Content, Sources, Places)은 카드 하나에 행을 구분선으로 나눈다.
 - Content는 최근 등록순이 기본이며, 최근 수정순·제목순을 `sort` query로 선택한다. 서버에서 타입 필터와 정렬을 적용한 뒤 페이지를 나누고, 화면은 `nextToken`이 있으면 Load more로 다음 페이지를 이어 받는다. 동률은 ID 내림차순으로 고정한다.
   각 행에 등록일을, 최근 수정순에서는 수정일을 표시한다. 정렬도 다른 목록 조건과 함께 새로고침·편집 후 복귀에서 복원한다.

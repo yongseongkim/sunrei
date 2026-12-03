@@ -1,12 +1,14 @@
 package com.sunrei.database
 
+import com.sunrei.utils.IdPrefix
+
 import com.sunrei.model.MultiSizeImage
 import com.sunrei.model.SavedStreetView
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.json.json
 import org.jetbrains.exposed.sql.kotlin.datetime.timestamp
 
-object SunreiSpots : ULIDTimestampedTable("sunrei_spot", "SS") {
+object SunreiSpots : ULIDTimestampedTable("sunrei_spot", IdPrefix.SUNREI_SPOT) {
     val streetView = json<SavedStreetView>("street_view", Json.Default).nullable()
     val streetViewRevision = long("street_view_revision").default(0)
     val title = varchar("title", 128)

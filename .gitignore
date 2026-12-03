@@ -79,6 +79,12 @@ docker-compose.override.yml
 # Python
 __pycache__/
 *.pyc
+.pytest_cache/
+.ruff_cache/
 
 # Local YouTube working files; collected data lives in the DB and approved places in Sunrei
 .claude/workspace/
+
+# Local agent/browser scratch artifacts
+.artifacts/
+.playwright-mcp/

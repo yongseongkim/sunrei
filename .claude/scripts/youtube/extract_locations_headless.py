@@ -196,8 +196,8 @@ def extract(metadata, timeline, model, timeout, window_seconds, overlap_seconds,
         print(f"location extraction [{window_label}]", flush=True)
         prompt = make_prompt(metadata, timeline, start, end)
 
-        def produce():
-            return run_structured(prompt, SCHEMA_FILE, model=model, timeout=timeout,
+        def produce(window_prompt=prompt):
+            return run_structured(window_prompt, SCHEMA_FILE, model=model, timeout=timeout,
                                   temp_prefix="sunrei-location-extract-")
 
         result = store.run(

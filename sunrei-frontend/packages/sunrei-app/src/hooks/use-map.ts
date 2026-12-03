@@ -5,11 +5,10 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
 import { boundsKey, centerKey, qk } from '@/lib/query-keys';
 import { useFilterStore } from '@/stores/filter-store';
+import { dimmedPlaceIds, type Bounds, type LatLng, type MapMode } from '@/domain/map';
 import type { PlaceCardDTO } from '@/dto';
 
-export type MapMode = 'nearby' | 'source';
-export type Bounds = { swLat: number; swLng: number; neLat: number; neLng: number };
-export type LatLng = { lat: number; lng: number };
+export type { Bounds, LatLng, MapMode };
 
 export interface MapQuery {
   mode: MapMode;
@@ -65,10 +64,10 @@ export function useNearbySources(bounds: Bounds | null, center: LatLng | null) {
   });
 }
 
-export function usePlaceDetail(id: string | null, center?: LatLng | null) {
+export function usePlaceDetail(id: string | null) {
   return useQuery({
-    queryKey: qk.place(id ?? '', centerKey(center)),
-    queryFn: async () => (await apiClient.getPlace(id!, center?.lat, center?.lng)).data,
+    queryKey: qk.place(id ?? ''),
+    queryFn: async () => (await apiClient.getPlace(id!)).data,
     enabled: !!id,
   });
 }
@@ -81,10 +80,10 @@ export function useSunreiDetail(id: string | null) {
   });
 }
 
-export function useSourceDetail(id: string | null, center?: LatLng | null) {
+export function useSourceDetail(id: string | null) {
   return useQuery({
-    queryKey: qk.source(id ?? '', centerKey(center)),
-    queryFn: async () => (await apiClient.getSource(id!, center?.lat, center?.lng)).data,
+    queryKey: qk.source(id ?? ''),
+    queryFn: async () => (await apiClient.getSource(id!)).data,
     enabled: !!id,
   });
 }
@@ -96,12 +95,7 @@ export function useSourceDetail(id: string | null, center?: LatLng | null) {
 export function useTagFilter(cards: PlaceCardDTO[]): { dimmedIds: Set<string>; hasFilter: boolean } {
   const activeTagIds = useFilterStore((s) => s.activeTagIds);
   return useMemo(() => {
-    const dimmedIds = new Set<string>();
-    if (activeTagIds.length === 0) return { dimmedIds, hasFilter: false };
-    for (const c of cards) {
-      const ids = new Set((c.tags ?? []).map((t) => t.id));
-      if (!activeTagIds.every((id) => ids.has(id))) dimmedIds.add(c.place.id);
-    }
-    return { dimmedIds, hasFilter: true };
+    const dimmedIds = dimmedPlaceIds(cards, activeTagIds);
+    return { dimmedIds, hasFilter: activeTagIds.length > 0 };
   }, [cards, activeTagIds]);
 }

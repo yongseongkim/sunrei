@@ -1,6 +1,7 @@
 'use client';
 
 import { SunreiDTO, SourceType, SunreiSort } from '@/api/admin';
+import { SOURCE_TYPES, sourceTypeLabel } from '@/lib/source-types';
 import { useMemo } from 'react';
 import {
   useSunreis,
@@ -8,6 +9,7 @@ import {
   useSetSunreiPublished,
 } from '@/lib/hooks/use-sunreis';
 import { useListNavigation } from '@/lib/hooks/use-list-navigation';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -51,8 +53,7 @@ export default function SunreisPage() {
 
   const error =
     queryError?.message ||
-    (deleteMutation.error as any)?.response?.data?.error ||
-    null;
+    (deleteMutation.error ? getApiErrorMessage(deleteMutation.error) || 'Failed to delete Sunrei' : null);
 
   const handleDelete = (id: string) => {
     if (typeof window !== 'undefined' && !confirm('Delete this Sunrei?')) return;
@@ -105,9 +106,9 @@ export default function SunreisPage() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All types</SelectItem>
-            {Object.values(SourceType).map((t) => (
+            {SOURCE_TYPES.map((t) => (
               <SelectItem key={t} value={t}>
-                {t}
+                {sourceTypeLabel(t)}
               </SelectItem>
             ))}
           </SelectContent>

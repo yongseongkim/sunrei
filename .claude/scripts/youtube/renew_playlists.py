@@ -15,6 +15,7 @@ Usage:
 """
 
 import argparse
+import contextlib
 import json
 import os
 import random
@@ -26,12 +27,12 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import geocode
-from _common import ROOT, WS_ROOT, load_env, load_google_api_key
+from _common import ROOT, WS_ROOT, acquire_lock, load_env, load_google_api_key, write_json_atomic
 from collection_api import CollectionApi, json_string
 from playlist_covers import ensure_playlist_cover
 from youtube_data import fetch_playlist, fetch_video_details, video_inputs
 from creator_comments import collect_creator_comments
-from location_workflow import digest, first_timestamp
+from location_workflow import TIMED_SOURCES, digest, first_timestamp, valid_time
 from stage_store import StageStore
 from video_analysis_plugin import skill_directory
 
@@ -70,12 +71,7 @@ def read_json(path):
 
 
 def write_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8") as file:
-        json.dump(value, file, ensure_ascii=False, indent=2)
-        file.write("\n")
-    temporary.replace(path)
+    write_json_atomic(path, value)
 
 
 def utc_now():
@@ -646,17 +642,25 @@ def store_timeline_text(api, video_id, run_dir):
     return created["id"]
 
 
-def suggested_place(api_key, location):
-    """Legacy adapter: raw extraction candidates never authorize a lookup."""
+def _unmatched_warning(api_key, location):
+    """Reason no Google Places suggestion is attached when the identity/match workflow did not run."""
     name = location.get("name", "")
     if not api_key:
-        return None, "geocode skipped: no Google API key"
+        return "geocode skipped: no Google API key"
     if geocode.looks_like_non_name(name):
-        return None, "name looks like hours/phone/address; needs a real venue name"
+        return "name looks like hours/phone/address; needs a real venue name"
     # 상호 없이 메뉴와 지역으로 검색하면 근처 아무 가게나 돌아오므로, 검토자가 웹 리서치로 장소를 정하게 둔다.
     if geocode.looks_unnamed(name):
-        return None, geocode.UNNAMED_WARNING
-    return None, "identity gate not run; no Places query"
+        return geocode.UNNAMED_WARNING
+    return "identity gate not run; no Places query"
+
+
+def _evidence_start_seconds(item):
+    source = item.get("source")
+    start = item.get("startSeconds")
+    if source in TIMED_SOURCES and valid_time(start):
+        return float(start)
+    return None
 
 
 def place_inputs(candidates, api_key, workflow=None):
@@ -670,12 +674,11 @@ def place_inputs(candidates, api_key, workflow=None):
             {
                 "source": item["source"],
                 "quote": item["quote"],
-                "startSeconds": float(item.get("startSeconds") or 0),
+                "startSeconds": _evidence_start_seconds(item),
             }
             for item in location.get("evidence", [])
         ]
         match = matches.get(record.get("candidateId"))
-        place, warning = suggested_place(api_key, location)
         if match:
             identity = identities.get(record["candidateId"], {})
             valid = (match.get("status") == "accepted" and identity.get("status") == "ready"
@@ -683,6 +686,8 @@ def place_inputs(candidates, api_key, workflow=None):
                      and match.get("identityRevision") == digest(identity))
             place = match.get("place") if valid else None
             warning = match.get("reason") if valid else "held or stale identity/match; no place exported"
+        else:
+            place, warning = None, _unmatched_warning(api_key, location)
         places.append(
             {
                 "name": location["name"][:255],
@@ -972,6 +977,12 @@ def main():
     max_videos = args.max_videos or config["defaults"].get("maxNewVideosPerRun", 2)
     if max_videos < 1:
         raise ValueError("max-videos must be positive")
+    lock_ctx = acquire_lock(AUTOMATION_ROOT / ".renew.lock") if args.commit else contextlib.nullcontext()
+    with lock_ctx:
+        _run_playlists(args, config, api_key, max_videos)
+
+
+def _run_playlists(args, config, api_key, max_videos):
     api = CollectionApi(resume_writes=True)
     playlists = selected_playlists(api, args.playlist_ids)
     remaining = max_videos

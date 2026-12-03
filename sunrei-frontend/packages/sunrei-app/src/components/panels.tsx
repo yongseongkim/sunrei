@@ -18,8 +18,9 @@ import {
   type GooglePlaceInfo,
 } from '@/hooks/use-google-places';
 import { useTagLabel } from '@/lib/i18n';
-import { ClosedChip, PlaceCard, type SeriesTake } from './place-card';
-import type { PlaceCardDTO, PlaceMentionDTO, SourceType, SunreiDTO, SunreiSpotDTO, TagDTO } from '@/dto';
+import { formatDistance, groupSpotsByPlace } from '@/domain/map';
+import { ClosedChip, PlaceCard } from './place-card';
+import type { PlaceMentionDTO, SourceType, SunreiSpotDTO } from '@/dto';
 import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 
@@ -86,12 +87,12 @@ export function TagChipRail() {
   const { data: tags = [] } = useTags();
   const activeTagIds = useFilterStore((s) => s.activeTagIds);
   const toggleTag = useFilterStore((s) => s.toggleTag);
-  const setFiltersOpen = useUiStore((s) => s.setFiltersOpen);
+  const setOverlay = useUiStore((s) => s.setOverlay);
   if (tags.length === 0) return null;
   return (
     <div className="flex items-center gap-1.5 overflow-x-auto px-4 pt-3">
       <button
-        onClick={() => setFiltersOpen(true)}
+        onClick={() => setOverlay('filters')}
         className="shrink-0 inline-flex items-center gap-1 text-xs font-bold whitespace-nowrap px-[11px] py-[5px] rounded-full border border-dashed border-primary bg-card text-accent-ink hover:bg-accent-soft"
       >
         ✦ {t('filters')}
@@ -139,7 +140,6 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
   const setActivePlace = useUiStore((s) => s.setActivePlace);
   const enterPreview = useUiStore((s) => s.enterVideoPreview);
   const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
-  const mode = useMapStore((s) => s.mode);
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q), 250);
@@ -253,7 +253,7 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
                   sub={s.sourceName}
                   hint={t('open')}
                   onClick={() => {
-                    enterPreview(s.id, mode === 'source' ? 'source' : 'nearby', true);
+                    enterPreview(s.id, true);
                     onClose();
                   }}
                 />
@@ -342,7 +342,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
   const tagLabel = useTagLabel();
   const mapCenter = useMapStore((s) => s.mapCenter);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
-  const { data, isLoading, isFetching, error, refetch } = usePlaceDetail(placeId, mapCenter);
+  const { data, isLoading, isFetching, error, refetch } = usePlaceDetail(placeId);
   const info = useGooglePlaceDetails(data?.place.googleMapsId ?? null);
 
   if (isLoading || !data) {
@@ -410,7 +410,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
         <div className="mt-2 flex items-center gap-2 pl-0.5">
           {dist != null && (
             <>
-              <span className="text-[12px] font-extrabold text-accent-ink">{formatDistanceM(dist)}</span>
+              <span className="text-[12px] font-extrabold text-accent-ink">{formatDistance(dist)}</span>
               <span className="h-[3px] w-[3px] rounded-full bg-line2" />
             </>
           )}
@@ -706,10 +706,6 @@ function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: 
   return 2 * R * Math.asin(Math.sqrt(s));
 }
 
-function formatDistanceM(m: number) {
-  return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
-}
-
 /**
  * Sunrei 미리보기 패널이며, 채널 화면에서 Sunrei를 고르거나 검색에서 영상을 고르면 열린다.
  * 목록은 홈과 같은 PlaceCard를 이 Sunrei의 장소로만 채우고, 지도는 MapView의 previewSpots로 같은 장소를 보여 준다.
@@ -726,7 +722,7 @@ export function VideoPreviewPanel() {
   const { data, isLoading } = useSunreiDetail(videoPreview?.sunreiId ?? null);
   if (!videoPreview) return null;
   const sunrei = data?.sunrei;
-  const cards = sunrei ? spotsToSeriesCards(sunrei) : [];
+  const cards = sunrei ? groupSpotsByPlace(sunrei) : [];
   const backLabel = videoPreview.fromSearch
     ? searchT('back')
     : sourceT('allSeries', { name: sunrei?.source.name ?? '' });
@@ -778,43 +774,4 @@ export function VideoPreviewPanel() {
       )}
     </div>
   );
-}
-
-/**
- * 미리보기 목록에도 PlaceCard를 쓰도록 Sunrei의 spot을 장소별 카드로 묶는다.
- * 한 장소에 spot이 여럿이면 카드 하나에 회차 줄로 넣어, 같은 Source·시리즈 줄이 반복되지 않게 한다.
- */
-function spotsToSeriesCards(sunrei: SunreiDTO): { card: PlaceCardDTO; takes: SeriesTake[] }[] {
-  const byPlace = new Map<string, SunreiDTO['spots']>();
-  for (const s of sunrei.spots) {
-    const arr = byPlace.get(s.place.id) ?? [];
-    arr.push(s);
-    byPlace.set(s.place.id, arr);
-  }
-  return Array.from(byPlace.values()).map((group) => {
-    const tagMap = new Map<string, TagDTO>();
-    group.forEach((s) => s.tags.forEach((tag) => tagMap.set(tag.id, tag)));
-    const mentions: PlaceMentionDTO[] = group.map((s) => ({
-      source: sunrei.source,
-      sunreiId: sunrei.id,
-      sunreiTitle: sunrei.title,
-      spotId: s.id,
-      context: s.context,
-      sunreiLink: sunrei.link,
-      sourceLink: s.sourceLink,
-      images: s.images,
-      tags: s.tags,
-    }));
-    const card: PlaceCardDTO = {
-      place: group[0].place,
-      distanceMeters: group[0].distanceMeters ?? null,
-      mentions,
-      tags: Array.from(tagMap.values()),
-      sourceCount: 1,
-      sunreiCount: 1,
-      spotCount: group.length,
-    };
-    const takes = group.map((s) => ({ spotId: s.id, title: s.title, context: s.context, hasStreetView: !!s.streetView }));
-    return { card, takes };
-  });
 }

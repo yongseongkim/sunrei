@@ -3,37 +3,29 @@
 The collector, the workspace import, and the skills store accounts, posts,
 texts, and extraction runs through ``/admin/instagram/*``, so they run on any
 machine that reaches the API. ``SUNREI_API_URL`` selects the server (default:
-production). Requests, tokens, and errors come from the YouTube collection
-client.
+production). Shared HTTP, token refresh, pagination, and resumable write
+reconciliation live in ``common.admin_api.AdminApiClient``.
 """
 
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from collection_api import CollectionApi, CollectionApiError, json_string  # noqa: E402,F401
+_SCRIPTS_DIR = str(Path(__file__).resolve().parents[1])
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+
+from common.admin_api import (  # noqa: E402,F401
+    AdminApiClient,
+    CollectionApiError,
+    json_string,
+    marker_document,
+    workflow_write_key,
+)
 
 POSTS_PER_UPSERT = 100
 
 
-class InstagramCollectionApi(CollectionApi):
-    def _paged(self, path, query):
-        items, next_token = [], None
-        while True:
-            page = self.request("GET", path, query={**query, "size": 100, "nextToken": next_token})
-            items.extend(page["data"])
-            next_token = page.get("nextToken")
-            if not next_token:
-                return items
-
-    def _optional(self, path):
-        try:
-            return self.request("GET", path)
-        except CollectionApiError as error:
-            if error.status == 404:
-                return None
-            raise
-
+class InstagramCollectionApi(AdminApiClient):
     # ===== Accounts =====
 
     def list_accounts(self):
@@ -90,10 +82,22 @@ class InstagramCollectionApi(CollectionApi):
             "fullText": full_text,
             "params": json_string(params),
         }
-        return self.request("POST", f"/admin/instagram/posts/{post_id}/texts", body)
+        return self._resumable_create_text(
+            lambda: self.get_post(post_id),
+            "post",
+            f"/admin/instagram/posts/{post_id}/texts",
+            body,
+            params,
+        )
 
     def create_extraction_run(self, post_id, body):
-        return self.request("POST", f"/admin/instagram/posts/{post_id}/extraction-runs", body)
+        return self._resumable_create_extraction_run(
+            lambda: self.get_post(post_id),
+            "post",
+            f"/admin/instagram/posts/{post_id}/extraction-runs",
+            body,
+            ignored_fields=("startedAt", "finishedAt", "batchId"),
+        )
 
     # ===== Extracted places =====
 

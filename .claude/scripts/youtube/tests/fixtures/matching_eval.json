@@ -1,0 +1,131 @@
+{
+  "description": "Offline golden evaluation cases for Google Places matching guards (common.places).",
+  "cases": [
+    {
+      "id": "exact_match",
+      "name": "전자방 필동점",
+      "aliases": ["필동전자방"],
+      "area": "서울 중구 필동",
+      "displayName": "전자방 필동점",
+      "address": "대한민국 서울특별시 중구 퇴계로44길 21 1층",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "branch_suffix_allowed",
+      "name": "청춘극장",
+      "aliases": [],
+      "area": "서울 성동구 행당동",
+      "displayName": "청춘극장 행당직영점",
+      "address": "대한민국 서울특별시 성동구 행당로 112-5",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "area_prefix_allowed",
+      "name": "보석",
+      "aliases": [],
+      "area": "서울 중구 을지로",
+      "displayName": "을지로 보석",
+      "address": "대한민국 서울특별시 중구 마른내로 11-10",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "romanization_allowed",
+      "name": "브리즈버거",
+      "aliases": [],
+      "area": "서울 서초구 방배동",
+      "displayName": "BREEZE BURGER 브리즈 버거",
+      "address": "대한민국 서울특별시 서초구 방배로19길 14",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "parenthesized_english_allowed",
+      "name": "맥파이 탑동점",
+      "aliases": [],
+      "area": "제주 제주시 탑동",
+      "displayName": "맥파이 탑동점(Magpie Tapdong)",
+      "address": "대한민국 제주특별자치도 제주시 탑동로2길 7",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "station_gu_suffix_ignored",
+      "name": "최가커피",
+      "aliases": [],
+      "area": "서울 광진구 건대입구",
+      "displayName": "최가커피",
+      "address": "대한민국 서울특별시 광진구 아차산로 1",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "abroad_address_accepted_on_name_match",
+      "name": "토리키조쿠",
+      "aliases": ["Torikizoku"],
+      "area": "도쿄 시부야",
+      "displayName": "Torikizoku Shibuya",
+      "address": "일본 〒150-0042 Tokyo, Shibuya City",
+      "expected": "ACCEPT"
+    },
+    {
+      "id": "extra_words_trap_yetjip",
+      "name": "옛집",
+      "aliases": [],
+      "area": "서울 홍대·신촌 일대",
+      "displayName": "옛집국수",
+      "address": "대한민국 서울특별시 용산구 한강대로62길 26",
+      "expected": "HOLD"
+    },
+    {
+      "id": "different_dish_name",
+      "name": "산골면옥",
+      "aliases": [],
+      "area": "서울 중구",
+      "displayName": "산골막국수",
+      "address": "대한민국 서울특별시 중구 을지로 175-3",
+      "expected": "HOLD"
+    },
+    {
+      "id": "wrong_korean_district_busan",
+      "name": "풍원장",
+      "aliases": [],
+      "area": "부산 기장군",
+      "displayName": "풍원장 마린시티점",
+      "address": "대한민국 부산광역시 해운대구 마린시티2로 38",
+      "expected": "HOLD"
+    },
+    {
+      "id": "wrong_korean_district_seoul",
+      "name": "방울과꼬막",
+      "aliases": [],
+      "area": "서울 종로구 서순라길",
+      "displayName": "방울과꼬막 용산점",
+      "address": "대한민국 서울특별시 용산구 이태원로 1",
+      "expected": "HOLD"
+    },
+    {
+      "id": "unnamed_placeholder_blocked",
+      "name": "상호 미상 강남 한우 오마카세",
+      "aliases": [],
+      "area": "서울 강남구",
+      "displayName": "강남 한우 오마카세",
+      "address": "대한민국 서울특별시 강남구 테헤란로 1",
+      "expected": "NOT_SEARCHED"
+    },
+    {
+      "id": "hours_non_name_blocked",
+      "name": "매일 11:30 - 21:00",
+      "aliases": [],
+      "area": "서울 마포구",
+      "displayName": "어느 식당",
+      "address": "대한민국 서울특별시 마포구 양화로 1",
+      "expected": "NOT_SEARCHED"
+    },
+    {
+      "id": "phone_non_name_blocked",
+      "name": "02-1234-5678",
+      "aliases": [],
+      "area": "서울 마포구",
+      "displayName": "어느 식당",
+      "address": "대한민국 서울특별시 마포구 양화로 1",
+      "expected": "NOT_SEARCHED"
+    }
+  ]
+}

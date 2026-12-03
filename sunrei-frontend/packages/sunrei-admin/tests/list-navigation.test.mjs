@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -7,8 +7,20 @@ const source = readFileSync(new URL('../src/lib/list-navigation.ts', import.meta
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { listQueryUrl, listPage, listReturnTarget, openFromList, rememberListReturn, returnToList } =
+const {
+  listQueryUrl,
+  listPage,
+  listReturnTarget,
+  openFromList,
+  rememberListReturn,
+  returnToList,
+  resetPendingVisitForTest,
+} =
   await import('data:text/javascript;base64,' + Buffer.from(outputText).toString('base64'));
+
+beforeEach(() => {
+  resetPendingVisitForTest();
+});
 
 function harness(href, state = { __NA: true, tree: ['app'] }) {
   const entries = [{ href, state }];

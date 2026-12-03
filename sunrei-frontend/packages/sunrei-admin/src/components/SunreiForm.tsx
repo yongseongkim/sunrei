@@ -17,7 +17,8 @@ import {
   useSunrei,
   useUpdateSunrei,
 } from '@/lib/hooks/use-sunreis';
-import { sunreiSchema, SunreiFormValue } from '@/lib/schemas';
+import { getApiErrorMessage } from '@/lib/api-client';
+import { MAX_SUNREI_IMAGES, sunreiSchema, SunreiFormValue } from '@/lib/schemas';
 import {
   CreateSunreiRequest,
   PlaceInput,
@@ -30,53 +31,42 @@ import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { cn } from '@/lib/utils';
 
-type SunreiFormProps = {
-  mode: 'create' | 'edit';
-  sunreiId?: string;
+type SunreiFormProps = (
+  | { mode: 'create' }
+  | { mode: 'edit'; sunreiId: string }
+) & {
   onSuccess: () => void;
   onCancel: () => void;
 };
 
+type PlacePickerState = {
+  spotIndex: number;
+  initialPlace?: PlaceInput;
+};
+
 const emptySpot: SunreiFormValue['spots'][number] = {
   title: '',
-  description: '',
   context: '',
   sourceLink: '',
   place: null,
   tagIds: [],
-  tagLabels: [],
   images: [],
 };
 
-export default function SunreiForm({
-  mode,
-  sunreiId,
-  onSuccess,
-  onCancel,
-}: SunreiFormProps) {
+export default function SunreiForm(props: SunreiFormProps) {
+  const { mode, onSuccess, onCancel } = props;
+  const sunreiId = props.mode === 'edit' ? props.sunreiId : undefined;
   const [roadviewSpotId, setRoadviewSpotId] = useState<string | null>(null);
-  const [mapModalOpen, setMapModalOpen] = useState(false);
-  const [currentSpotIndex, setCurrentSpotIndex] = useState<number | null>(null);
-  const [editingPlace, setEditingPlace] = useState<PlaceInput | undefined>();
+  const [placePicker, setPlacePicker] = useState<PlacePickerState | null>(null);
   const [spotTags, setSpotTags] = useState<TagDTO[][]>([]);
 
   const { data: sunreiData, isLoading: loading } = useSunrei(sunreiId || '');
   const createMutation = useCreateSunrei();
   const updateMutation = useUpdateSunrei();
 
-  const getErrorMessage = (error: unknown): string | null => {
-    if (error && typeof error === 'object' && 'response' in error) {
-      const response = (
-        error as { response?: { data?: { message?: string; error?: string } } }
-      ).response;
-      return response?.data?.message || response?.data?.error || null;
-    }
-    return null;
-  };
-
   const error =
-    getErrorMessage(createMutation.error) ||
-    getErrorMessage(updateMutation.error) ||
+    getApiErrorMessage(createMutation.error) ||
+    getApiErrorMessage(updateMutation.error) ||
     null;
 
   const {
@@ -116,7 +106,6 @@ export default function SunreiForm({
         sourceLink: s.sourceLink ?? '',
         place: s.place ?? null,
         tagIds: (s.tags || []).map((t) => t.id!).filter(Boolean),
-        tagLabels: [],
         images: s.images || [],
       }));
       reset({
@@ -137,7 +126,6 @@ export default function SunreiForm({
     const spotsPayload = data.spots.map((s) => ({
       id: s.id,
       title: s.title,
-      description: s.description || null,
       context: s.context || null,
       sourceLink: s.sourceLink || null,
       place: (s.place ?? null) as PlaceInput | null,
@@ -173,16 +161,17 @@ export default function SunreiForm({
   };
 
   const openMapForPlace = (spotIndex: number) => {
-    setCurrentSpotIndex(spotIndex);
     const spot = watch(`spots.${spotIndex}`);
-    setEditingPlace((spot?.place ?? undefined) as PlaceInput | undefined);
-    setMapModalOpen(true);
+    setPlacePicker({
+      spotIndex,
+      initialPlace: (spot?.place ?? undefined) as PlaceInput | undefined,
+    });
   };
 
   const handlePlaceSelect = (place: PlaceInput) => {
-    if (currentSpotIndex === null) return;
-    setValue(`spots.${currentSpotIndex}.place`, place);
-    setMapModalOpen(false);
+    if (!placePicker) return;
+    setValue(`spots.${placePicker.spotIndex}.place`, place, { shouldValidate: true });
+    setPlacePicker(null);
   };
 
   const handleSpotTagsChange = (
@@ -333,7 +322,7 @@ export default function SunreiForm({
               images={watch('images') || []}
               onChange={(newImages) => setValue('images', newImages)}
               label="Sunrei Images"
-              maxImages={10}
+              maxImages={MAX_SUNREI_IMAGES}
               compact
               tileSize={64}
             />
@@ -400,10 +389,10 @@ export default function SunreiForm({
           />
         )}
       <PlaceSearchModal
-        isOpen={mapModalOpen}
-        onClose={() => setMapModalOpen(false)}
+        isOpen={placePicker !== null}
+        onClose={() => setPlacePicker(null)}
         onPlaceSelect={handlePlaceSelect}
-        initialPlace={editingPlace}
+        initialPlace={placePicker?.initialPlace}
       />
     </div>
   );

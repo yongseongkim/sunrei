@@ -1,6 +1,6 @@
 'use client';
 
-import { MultiSizeImageDTO, ImageDTO } from '@/api/admin';
+import { MultiSizeImageDTO } from '@/api/admin';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { adminApi } from '@/lib/api-client';
+import { adminApi, getApiErrorMessage } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
 import {
   AlertCircle,
@@ -107,8 +107,8 @@ export default function ImageUpload({
       const uploadedImages = await Promise.all(uploadPromises);
       const newImages = [...images, ...uploadedImages].slice(0, maxImages);
       onChange(newImages);
-    } catch (err: any) {
-      setError(err.message || 'Failed to upload image');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || 'Failed to upload image');
       setUploadingImages([]);
       newUploadingImages.forEach((img) => URL.revokeObjectURL(img.preview));
     } finally {
@@ -162,8 +162,8 @@ export default function ImageUpload({
       const newImages = [...images, multiSizeImage].slice(0, maxImages);
       onChange(newImages);
       setUrlInput('');
-    } catch (err: any) {
-      setError(err.message || 'Failed to upload image from URL');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || 'Failed to upload image from URL');
       setUploadingImages((prev) =>
         prev.filter((img) => img.id !== uploadingId),
       );
@@ -390,6 +390,7 @@ export default function ImageUpload({
             <div key={uploadingImg.id} className="relative">
               <Card className={'overflow-hidden'}>
                 <div className="aspect-square relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={uploadingImg.preview}
                     alt="Uploading..."
@@ -411,19 +412,20 @@ export default function ImageUpload({
           ))}
 
           {images.map((multiSizeImage, index) => {
-            const largestImage =
+            const previewImage =
               multiSizeImage.images[multiSizeImage.images.length - 1];
 
             return (
               <div
-                key={`${largestImage?.url || index}-${index}`}
+                key={`${previewImage?.url || index}-${index}`}
                 className="relative group"
               >
                 <Card className={'overflow-hidden'}>
                   <div className="aspect-square relative">
-                    {largestImage?.url ? (
+                    {previewImage?.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
-                        src={largestImage.url}
+                        src={previewImage.url}
                         alt={`Image ${index + 1}`}
                         className="w-full h-full object-cover"
                         onError={(e) => {
@@ -446,9 +448,9 @@ export default function ImageUpload({
                       <X className={'h-4 w-4'} />
                     </Button>
                   </div>
-                  {largestImage?.width && largestImage?.height && (
+                  {previewImage?.width && previewImage?.height && (
                     <div className="p-2 text-xs text-muted-foreground text-center">
-                      {largestImage.width} × {largestImage.height}
+                      {previewImage.width} × {previewImage.height}
                     </div>
                   )}
                 </Card>

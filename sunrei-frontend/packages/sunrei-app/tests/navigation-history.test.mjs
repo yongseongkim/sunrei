@@ -94,7 +94,7 @@ function harness(url, historyState) {
 test('Back and Forward traverse nearby → source → series → place without adding entries', async () => {
   const h = harness();
   h.update({ sourceIds: ['source-1'] }); await tick();
-  h.update({ preview: { sunreiId: 'series-1', returnTo: 'source' } }); await tick();
+  h.update({ preview: { sunreiId: 'series-1' } }); await tick();
   h.update({ placeId: 'place-1' }); await tick();
   assert.equal(h.win.history.length, 4);
   h.win.history.back(); await tick();
@@ -148,11 +148,11 @@ test('one result selection coalesces updates across multiple stores into one his
   h.controller.dispose();
 });
 
-test('a direct series/place link retains both selections and derives the source return scope', () => {
+test('a direct series/place link retains both selections without a duplicate history entry', () => {
   const h = harness('https://sunrei.test/?sourceIds=s1,s1&sunrei=v1&place=p1&tags=t1');
   assert.deepEqual(h.current.sourceIds, ['s1']);
   assert.equal(h.current.placeId, 'p1');
-  assert.deepEqual(h.current.preview, { sunreiId: 'v1', returnTo: 'source' });
+  assert.deepEqual(h.current.preview, { sunreiId: 'v1' });
   assert.deepEqual(h.current.tagIds, ['t1']);
   assert.equal(h.win.history.length, 1);
   h.controller.dispose();
@@ -161,12 +161,12 @@ test('a direct series/place link retains both selections and derives the source 
 test('in-app Back uses the existing entry, and a new selection discards only the forward branch', async () => {
   const h = harness();
   h.update({ sourceIds: ['s1'] }); await tick();
-  h.update({ preview: { sunreiId: 'v1', returnTo: 'source' } }); await tick();
+  h.update({ preview: { sunreiId: 'v1' } }); await tick();
   h.controller.back(() => assert.fail('must use browser history'));
   await tick();
   assert.equal(h.current.preview, null);
   assert.deepEqual(h.current.sourceIds, ['s1']);
-  h.update({ preview: { sunreiId: 'v2', returnTo: 'source' } }); await tick();
+  h.update({ preview: { sunreiId: 'v2' } }); await tick();
   assert.equal(h.win.history.length, 3);
   assert.equal(h.current.preview.sunreiId, 'v2');
   assert.equal(h.win.entries[2].state.sunreiNavigation.snapshot.preview.sunreiId, 'v2');
@@ -225,7 +225,7 @@ test('scroll positions are remembered without a history write per scroll event',
 
 test('entries without Sunrei state rehydrate the URL and clear stale panels', async () => {
   const h = harness();
-  h.update({ sourceIds: ['s1'], preview: { sunreiId: 'v1', returnTo: 'source' } }); await tick();
+  h.update({ sourceIds: ['s1'], preview: { sunreiId: 'v1' } }); await tick();
   h.win.history.replaceState({ __NA: true }, '', '/?place=p2');
   h.win.pop(h.win.history.state); await tick();
   assert.deepEqual(h.current.sourceIds, []);

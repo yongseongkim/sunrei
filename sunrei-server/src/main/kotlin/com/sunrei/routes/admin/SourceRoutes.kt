@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectSourceService
 import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.UpdateSourceRequest
 import com.sunrei.routes.admin.converter.toDTO
@@ -15,10 +14,9 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.adminSourceRoutes() {
+fun Route.adminSourceRoutes(sourceService: SourceService) {
     route("/sources") {
         get {
-            val sourceService: SourceService = call.injectSourceService()
             val q = call.request.queryParameters["q"]
             val nextToken = call.request.queryParameters["nextToken"]
             val size = call.request.queryParameters["size"]?.toIntOrNull()?.coerceIn(1, 100) ?: 20
@@ -27,14 +25,7 @@ fun Route.adminSourceRoutes() {
             call.respond(result)
         }
 
-        get("/search") {
-            val sourceService: SourceService = call.injectSourceService()
-            val q = call.request.queryParameters["q"] ?: ""
-            call.respond(sourceService.search(q).map { it.toDTO() })
-        }
-
         get("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
@@ -44,33 +35,26 @@ fun Route.adminSourceRoutes() {
         }
 
         post {
-            val sourceService: SourceService = call.injectSourceService()
-            try {
+            call.handleErrors {
                 val request = call.receive<CreateSourceRequest>()
                 val created = sourceService.create(request)
                 call.respond(HttpStatusCode.Created, created.toDTO())
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
         put("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@put call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 
-            try {
+            call.handleErrors {
                 val request = call.receive<UpdateSourceRequest>()
                 val updated = sourceService.update(id, request)
                 if (updated != null) call.respond(updated.toDTO())
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Source not found"))
-            } catch (e: Exception) {
-                call.respond(HttpStatusCode.BadRequest, mapOf("error" to (e.message ?: "Invalid request")))
             }
         }
 
         delete("/{id}") {
-            val sourceService: SourceService = call.injectSourceService()
             val id = call.parameters["id"]
                 ?: return@delete call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id parameter"))
 

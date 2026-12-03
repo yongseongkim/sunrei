@@ -129,7 +129,13 @@ class YoutubeService(
 
     fun listPlaylists(): ListYoutubePlaylistsResult = transaction {
         val rows = YoutubePlaylists.selectAll().orderBy(YoutubePlaylists.createdAt to SortOrder.ASC).toList()
-        ListYoutubePlaylistsResult(data = rows.map { it.toPlaylistDTO() })
+        val countsByPlaylist = playlistVideoCounts(rows.map { it[YoutubePlaylists.id] })
+        ListYoutubePlaylistsResult(
+            data = rows.map { row ->
+                val (total, pending) = countsByPlaylist[row[YoutubePlaylists.id]] ?: (0 to 0)
+                row.toPlaylistDTO(videoCount = total, pendingVideoCount = pending)
+            }
+        )
     }
 
     fun getPlaylist(id: String): YoutubePlaylistDTO? = transaction {
@@ -374,6 +380,14 @@ class YoutubeService(
     fun createRun(videoId: String, request: CreateYoutubeExtractionRunRequest): YoutubeExtractionRunDTO = transaction {
         requireVideoExists(videoId)
         val now = Clock.System.now()
+        YoutubeExtractedPlaces.update({
+            (YoutubeExtractedPlaces.videoId eq videoId) and
+                (YoutubeExtractedPlaces.reviewStatus eq YoutubeReviewStatus.PENDING.name)
+        }) { stmt ->
+            stmt[reviewStatus] = YoutubeReviewStatus.SUPERSEDED.name
+            stmt[updatedAt] = now
+        }
+
         val runId = YoutubeExtractionRuns.insertAndGetId { stmt ->
             stmt[YoutubeExtractionRuns.videoId] = videoId
             stmt[agent] = request.agent
@@ -439,8 +453,9 @@ class YoutubeService(
         reviewStatus?.let { condition = condition and (YoutubeExtractedPlaces.reviewStatus eq it.name) }
         videoId?.let { condition = condition and (YoutubeExtractedPlaces.videoId eq it) }
         playlistId?.let { id ->
-            val videoIds = YoutubePlaylistVideos.select { YoutubePlaylistVideos.playlistId eq id }
-                .map { it[YoutubePlaylistVideos.videoId] }
+            val videoIds = YoutubePlaylistVideos.select {
+                (YoutubePlaylistVideos.playlistId eq id) and YoutubePlaylistVideos.removedAt.isNull()
+            }.map { it[YoutubePlaylistVideos.videoId] }
             condition = condition and (YoutubeExtractedPlaces.videoId inList videoIds)
         }
 
@@ -457,7 +472,8 @@ class YoutubeService(
 
     /** 승인하면 영상이 속한 플레이리스트의 Sunrei에 SunreiSpot을 추가한다. */
     fun reviewPlace(id: String, request: ReviewYoutubeExtractedPlaceRequest): YoutubeExtractedPlaceDTO? = transaction {
-        val row = YoutubeExtractedPlaces.select { YoutubeExtractedPlaces.id eq id }.firstOrNull()
+        val row = YoutubeExtractedPlaces.select { YoutubeExtractedPlaces.id eq id }
+            .forUpdate().firstOrNull()
             ?: return@transaction null
         if (row[YoutubeExtractedPlaces.sunreiSpotId] != null) {
             throw ConflictException("Place is already approved", row[YoutubeExtractedPlaces.sunreiSpotId]!!)
@@ -504,7 +520,7 @@ class YoutubeService(
 
     private fun resolveTargetSunrei(videoId: String, playlistId: String?): String {
         val candidates = (YoutubePlaylistVideos innerJoin YoutubePlaylists)
-            .select { YoutubePlaylistVideos.videoId eq videoId }
+            .select { (YoutubePlaylistVideos.videoId eq videoId) and YoutubePlaylistVideos.removedAt.isNull() }
             .filter { playlistId == null || it[YoutubePlaylists.id] == playlistId }
         val sunreiId = candidates.firstNotNullOfOrNull { it[YoutubePlaylists.sunreiId] }
             ?: throw ConflictException("No Sunrei is linked to the video's playlist", playlistId ?: "")
@@ -556,11 +572,29 @@ class YoutubeService(
         return query.map { it.toPlaceDTO() }
     }
 
-    private fun ResultRow.toPlaylistDTO(): YoutubePlaylistDTO {
+    private fun playlistVideoCounts(playlistIds: List<String>): Map<String, Pair<Int, Int>> {
+        if (playlistIds.isEmpty()) return emptyMap()
+        val grouped = (YoutubePlaylistVideos innerJoin YoutubeVideos)
+            .slice(YoutubePlaylistVideos.playlistId, YoutubeVideos.status)
+            .select {
+                (YoutubePlaylistVideos.playlistId inList playlistIds) and YoutubePlaylistVideos.removedAt.isNull()
+            }
+            .groupBy({ it[YoutubePlaylistVideos.playlistId] }, { it[YoutubeVideos.status] })
+        return grouped.mapValues { (_, statuses) ->
+            statuses.size to statuses.count { it in PROCESSABLE_STATUSES }
+        }
+    }
+
+    private fun ResultRow.toPlaylistDTO(
+        videoCount: Int? = null,
+        pendingVideoCount: Int? = null
+    ): YoutubePlaylistDTO {
         val id = this[YoutubePlaylists.id]
-        val members = (YoutubePlaylistVideos innerJoin YoutubeVideos).select {
-            (YoutubePlaylistVideos.playlistId eq id) and YoutubePlaylistVideos.removedAt.isNull()
-        }.map { it[YoutubeVideos.status] }
+        val (resolvedTotal, resolvedPending) = if (videoCount != null && pendingVideoCount != null) {
+            videoCount to pendingVideoCount
+        } else {
+            playlistVideoCounts(listOf(id))[id] ?: (0 to 0)
+        }
         return YoutubePlaylistDTO(
             id = id,
             title = this[YoutubePlaylists.title],
@@ -570,8 +604,8 @@ class YoutubeService(
             sunreiId = this[YoutubePlaylists.sunreiId],
             syncEnabled = this[YoutubePlaylists.syncEnabled],
             lastSyncedAt = this[YoutubePlaylists.lastSyncedAt],
-            videoCount = members.size,
-            pendingVideoCount = members.count { it in PROCESSABLE_STATUSES },
+            videoCount = resolvedTotal,
+            pendingVideoCount = resolvedPending,
             createdAt = this[YoutubePlaylists.createdAt],
             updatedAt = this[YoutubePlaylists.updatedAt]
         )

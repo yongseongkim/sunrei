@@ -25,21 +25,43 @@ log_step() {
 }
 
 check_git_status() {
-    log_step "Checking git status..."
+    log_step "Checking git status and branch..."
 
-    local modified_files=$(git diff --name-only HEAD 2>/dev/null || echo "")
-    local staged_files=$(git diff --cached --name-only 2>/dev/null || echo "")
-
-    local filtered_modified=$(echo "$modified_files" | grep -v -E '(\.env$|\.env\.|application-prod\.conf$)' || true)
-    local filtered_staged=$(echo "$staged_files" | grep -v -E '(\.env$|\.env\.|application-prod\.conf$)' || true)
-
-    if [ -n "$filtered_modified" ] || [ -n "$filtered_staged" ]; then
-        log_error "You have uncommitted changes. Please commit or stash them first."
-        git status --short | grep -v -E '(\.env|application-prod\.conf)'
+    local current_branch=$(git rev-parse --abbrev-ref HEAD)
+    if [ "$current_branch" != "main" ]; then
+        log_error "Releases must be cut from 'main' (currently on '$current_branch')."
         exit 1
     fi
 
-    log_info "Working directory is clean (excluding environment files)"
+    local dirty=$(git status --porcelain | grep -v -E '(\.env$|\.env\.|application-prod\.conf$)' || true)
+    if [ -n "$dirty" ]; then
+        log_error "You have uncommitted or untracked changes. Please commit or stash them first."
+        echo "$dirty"
+        exit 1
+    fi
+
+    log_step "Fetching latest refs and tags from origin..."
+    git fetch --tags origin
+
+    local behind=$(git rev-list --count HEAD..origin/main)
+    if [ "$behind" -gt 0 ]; then
+        log_error "Local 'main' is behind 'origin/main' by $behind commit(s). Pull before releasing."
+        exit 1
+    fi
+
+    local ahead=$(git rev-list --count origin/main..HEAD)
+    if [ "$ahead" -gt 0 ]; then
+        log_error "Local 'main' has $ahead unpushed commit(s). Push 'main' before releasing."
+        exit 1
+    fi
+
+    local existing_head_tag=$(git tag --points-at HEAD | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
+    if [ -n "$existing_head_tag" ]; then
+        log_error "HEAD is already tagged with: $existing_head_tag"
+        exit 1
+    fi
+
+    log_info "Branch 'main' is clean, synced with origin/main, and untagged"
 }
 
 get_latest_version() {

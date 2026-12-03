@@ -21,7 +21,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from graph_api import IMAGE_FIELDS, GraphApi, TokenExpired, TooMuchData, log, shortcode_of  # noqa: E402
+from graph_api import IMAGE_FIELDS, GraphApi, TokenExpired, TooMuchData, log  # noqa: E402
 from instagram_collection_api import CollectionApiError, InstagramCollectionApi  # noqa: E402
 
 MAX_IMAGES = 5
@@ -111,7 +111,7 @@ def main():
     try:
         counts = save_post_images(GraphApi(), api, account["username"], {p["id"]: p["shortcode"] for p in posts}, args.max_pages)
     except TokenExpired as error:
-        raise SystemExit(str(error))
+        raise SystemExit(str(error)) from error
     log(f"done: {counts}")
 
 

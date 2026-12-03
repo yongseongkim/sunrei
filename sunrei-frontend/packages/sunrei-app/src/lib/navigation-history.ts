@@ -1,4 +1,4 @@
-import type { Bounds, LatLng } from '@/hooks/use-map';
+import type { Bounds, LatLng, Snap, UiOverlay, VideoPreview } from '@/domain/map';
 
 export interface NavigationSnapshot {
   sourceIds: string[];
@@ -8,12 +8,12 @@ export interface NavigationSnapshot {
   streetViewOpen?: boolean;
   streetViewExpanded?: boolean;
   streetViewCamera?: { panoramaId: string; heading: number; pitch: number; zoom: number } | null;
-  preview: { sunreiId: string; returnTo: 'nearby' | 'source'; fromSearch?: boolean } | null;
+  preview: VideoPreview | null;
   searchOpen: boolean;
   searchQuery: string;
-  overlay: 'filters' | 'login' | null;
+  overlay: UiOverlay;
   sourceFromSearch: boolean;
-  mobileSnap: 'peek' | 'half' | 'full';
+  mobileSnap: Snap;
   scrollTop: number;
   map: {
     center: LatLng | null;
@@ -34,7 +34,8 @@ interface NavigationEntry {
 }
 
 function historyEntry(state: unknown): NavigationEntry | null {
-  const entry = state?.[HISTORY_KEY] as NavigationEntry | undefined;
+  if (!state || typeof state !== 'object' || !(HISTORY_KEY in state)) return null;
+  const entry = (state as Record<string, unknown>)[HISTORY_KEY] as NavigationEntry | undefined;
   if (
     entry?.version !== 1 || typeof entry.session !== 'string' ||
     !Number.isInteger(entry.index) || entry.index < 0 ||
@@ -48,7 +49,7 @@ const ids = (value: string | null) => [...new Set((value ?? '').split(',').map((
 
 export function navigationFromUrl(url: URL, current: NavigationSnapshot): NavigationSnapshot {
   const sourceIds = ids(url.searchParams.get('sourceIds'));
-  const sunreiId = url.searchParams.get('sunrei');
+  const sunreiId = url.searchParams.get('sunrei')?.trim() || null;
   return {
     ...current,
     sourceIds,
@@ -58,7 +59,7 @@ export function navigationFromUrl(url: URL, current: NavigationSnapshot): Naviga
     streetViewOpen: !!url.searchParams.get('place') && !!url.searchParams.get('spot') && url.searchParams.get('view') === 'streetview',
     streetViewExpanded: false,
     streetViewCamera: null,
-    preview: sunreiId ? { sunreiId, returnTo: sourceIds.length ? 'source' : 'nearby' } : null,
+    preview: sunreiId ? { sunreiId } : null,
     searchOpen: url.searchParams.has('search'),
     searchQuery: url.searchParams.get('search') ?? '',
     overlay: null,

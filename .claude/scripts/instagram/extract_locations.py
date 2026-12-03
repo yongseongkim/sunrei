@@ -34,6 +34,24 @@ def prompt_sha256():
     return hashlib.sha256(PROMPT_FILE.read_bytes() + SCHEMA_FILE.read_bytes()).hexdigest()
 
 
+def post_input_sha256(post):
+    encoded = json.dumps(post, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def pending_posts(posts, cached_posts, prompt_hash):
+    """Return posts that are missing from cache or whose input/prompt fingerprint changed."""
+    pending = []
+    for post in posts:
+        cached = cached_posts.get(post["postId"])
+        if not cached:
+            pending.append(post)
+            continue
+        if cached.get("inputSha256") != post_input_sha256(post) or cached.get("promptSha256") != prompt_hash:
+            pending.append(post)
+    return pending
+
+
 def evidence_inputs(evidence):
     """Return (speech, onscreen) prompt inputs from a reel_evidence.py result, or (None, None)."""
     if not evidence:
@@ -72,17 +90,21 @@ def main():
     parser.add_argument("--batch", type=int, default=15)
     args = parser.parse_args()
 
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     sys.path.insert(0, str(HERE.parent / "youtube"))
+    from common.atomic_io import write_json_atomic
     from structured_agent import run_structured
 
     data = json.loads(args.input_json.read_text())
     out = json.loads(args.output_json.read_text()) if args.output_json.is_file() else {"posts": {}, "batches": []}
-    pending = [post for post in data["posts"] if post["postId"] not in out["posts"]]
-    print(f"{len(pending)} posts to extract ({len(out['posts'])} done)", flush=True)
     sha = prompt_sha256()
+    pending = pending_posts(data["posts"], out["posts"], sha)
+    print(f"{len(pending)} posts to extract ({len(data['posts']) - len(pending)} cached)", flush=True)
 
     for start in range(0, len(pending), args.batch):
         batch = pending[start:start + args.batch]
+        input_hashes = {post["postId"]: post_input_sha256(post) for post in batch}
         payload = {"account": data["account"], "posts": batch}
         prompt = PROMPT_FILE.read_text() + "\n## Input Data\n\n" + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
         started = datetime.now(timezone.utc).isoformat()
@@ -92,6 +114,8 @@ def main():
         returned = {item["postId"]: item for item in result.get("posts", []) if item["postId"] in ids}
         for post_id, item in returned.items():
             item["agent"] = agent
+            item["inputSha256"] = input_hashes[post_id]
+            item["promptSha256"] = sha
             out["posts"][post_id] = item
         out["batches"].append({
             "batchId": "b" + uuid.uuid4().hex[:24],
@@ -102,9 +126,7 @@ def main():
             "postIds": [post["postId"] for post in batch],
             "missing": [post["postId"] for post in batch if post["postId"] not in returned],
         })
-        temporary = args.output_json.with_suffix(".tmp")
-        temporary.write_text(json.dumps(out, ensure_ascii=False, indent=2) + "\n")
-        temporary.replace(args.output_json)
+        write_json_atomic(args.output_json, out)
         places = sum(len(item["places"]) for item in returned.values())
         print(f"batch {start // args.batch + 1}: {len(batch)} posts, {places} places, agent={agent}, "
               f"missing={len(batch) - len(returned)}", flush=True)

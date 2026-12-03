@@ -4,8 +4,9 @@ import { use, useState } from 'react';
 import { useTag, useUpdateTag, useDetachSpotFromTag } from '@/lib/hooks/use-tags';
 import { useReturnToList } from '@/lib/hooks/use-list-navigation';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { getApiErrorMessage } from '@/lib/api-client';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -34,6 +35,9 @@ export default function TagDetailPage({ params }: { params: Promise<{ id: string
   const [editDescription, setEditDescription] = useState('');
   const [spotToRemove, setSpotToRemove] = useState<{ id: string; title: string } | null>(null);
 
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [detachError, setDetachError] = useState<string | null>(null);
+
   const error = queryError?.message || null;
 
   const handleEdit = () => {
@@ -41,16 +45,24 @@ export default function TagDetailPage({ params }: { params: Promise<{ id: string
       setEditLabelEn(tag.labelEn || '');
       setEditLabelKo(tag.labelKo || '');
       setEditDescription(tag.description || '');
+      setValidationError(null);
       setIsEditing(true);
     }
   };
 
   const handleSave = async () => {
+    const labelEn = editLabelEn.trim();
+    const labelKo = editLabelKo.trim();
+    if (!labelEn || !labelKo) {
+      setValidationError('Both English and Korean labels are required');
+      return;
+    }
+    setValidationError(null);
     try {
       await updateTagMutation.mutateAsync({
-        labelEn: editLabelEn,
-        labelKo: editLabelKo,
-        description: editDescription || null,
+        labelEn,
+        labelKo,
+        description: editDescription.trim() || null,
       });
       setIsEditing(false);
     } catch {
@@ -60,11 +72,13 @@ export default function TagDetailPage({ params }: { params: Promise<{ id: string
 
   const confirmDetach = async () => {
     if (!spotToRemove) return;
+    setDetachError(null);
     try {
       await detachMutation.mutateAsync(spotToRemove.id);
       setSpotToRemove(null);
-    } catch {
-      // detach 실패는 화면에 따로 알리지 않는다.
+    } catch (err) {
+      setDetachError(getApiErrorMessage(err) || 'Failed to detach tag from spot');
+      setSpotToRemove(null);
     }
   };
 
@@ -117,11 +131,14 @@ export default function TagDetailPage({ params }: { params: Promise<{ id: string
         )}
       </div>
 
-      {updateTagMutation.isError && (
+      {(validationError || detachError || updateTagMutation.isError) && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            {updateTagMutation.error?.message || 'Failed to update tag'}
+            {validationError ||
+              detachError ||
+              getApiErrorMessage(updateTagMutation.error) ||
+              'Failed to update tag'}
           </AlertDescription>
         </Alert>
       )}

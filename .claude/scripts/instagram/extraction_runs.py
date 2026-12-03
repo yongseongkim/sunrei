@@ -48,8 +48,8 @@ def ocr_text(evidence):
 def evidence_items(quotes, evidence):
     """Map the agent's {source, quote} evidence to the API's {source, quote, startSeconds}.
 
-    Speech and OCR quotes get the start of the first segment that contains them; caption and
-    location-tag quotes, and quotes that match no segment, get 0.
+    Speech and OCR quotes get the start of the first matching segment (including 0.0);
+    caption, location-tag, and unmatched quotes keep startSeconds as None.
     """
     segments = {
         "speech": ((evidence or {}).get("audio") or {}).get("segments", []),
@@ -58,8 +58,8 @@ def evidence_items(quotes, evidence):
     items = []
     for quote in quotes or []:
         text = quote["quote"]
-        start = next((s["start"] for s in segments.get(quote["source"], []) if text in s["text"] or s["text"] in text), 0.0)
-        items.append({"source": quote["source"], "quote": text, "startSeconds": float(start)})
+        start = next((s["start"] for s in segments.get(quote["source"], []) if text in s["text"] or s["text"] in text), None)
+        items.append({"source": quote["source"], "quote": text, "startSeconds": float(start) if start is not None else None})
     return items
 
 

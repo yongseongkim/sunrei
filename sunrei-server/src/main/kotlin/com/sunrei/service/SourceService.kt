@@ -8,12 +8,12 @@ import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.ListSourcesResult
 import com.sunrei.generated.dto.admin.UpdateSourceRequest
 import com.sunrei.generated.dto.app.SourceDTO
-import com.sunrei.generated.dto.app.SourceType as AppSourceType
 import com.sunrei.generated.dto.app.SunreiSummaryDTO
 import com.sunrei.model.Source
 import com.sunrei.model.SourceType
 import com.sunrei.routes.admin.converter.toModel
 import com.sunrei.routes.admin.converter.toRowDTO
+import com.sunrei.routes.app.converter.toDtoType
 import com.sunrei.utils.PaginationToken
 import kotlinx.datetime.Clock
 import org.jetbrains.exposed.sql.ResultRow
@@ -84,17 +84,6 @@ class SourceService(
     fun getById(id: String): Source? = transaction {
         Sources.select { (Sources.id eq id) and (Sources.deletedAt.isNull()) }
             .firstOrNull()?.toSource()
-    }
-
-    fun search(q: String): List<Source> = transaction {
-        val term = "%${q.lowercase()}%"
-        Sources.select {
-            (Sources.deletedAt.isNull()) and
-                ((Sources.name.lowerCase() like term) or
-                    (Sources.nameEn.lowerCase() like term) or
-                    (Sources.nameKo.lowerCase() like term))
-        }.orderBy(Sources.name to SortOrder.ASC)
-            .map { it.toSource() }
     }
 
     fun create(request: CreateSourceRequest): Source = transaction {
@@ -196,16 +185,18 @@ class SourceService(
         val sunreiRows = Sunreis.select {
             (Sunreis.sourceId eq id) and (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull())
         }.orderBy(Sunreis.createdAt to SortOrder.DESC).toList()
+        if (sunreiRows.isEmpty()) return@transaction null
 
         val sunreiIds = sunreiRows.map { it[Sunreis.id] }
         val spotCountBySunrei = countSpotsBySunrei(sunreiIds)
         val placeCountBySunrei = countPlacesBySunrei(sunreiIds)
+        val distinctPlaceCount = countPublishedPlacesBySource(listOf(id))[id] ?: 0
         val sourceName = sourceRow[Sources.name]
         val sourceType = SourceType.valueOf(sourceRow[Sources.type])
 
         val sourceDto = SourceDTO(
             id = sourceRow[Sources.id],
-            type = AppSourceType.valueOf(sourceType.name),
+            type = sourceType.toDtoType(),
             name = sourceName,
             nameEn = sourceRow[Sources.nameEn],
             nameKo = sourceRow[Sources.nameKo],
@@ -214,7 +205,7 @@ class SourceService(
             posterImage = sourceRow[Sources.posterImage]?.toAppImage(),
             videoCount = sunreiRows.size,
             spotCount = spotCountBySunrei.values.sum(),
-            placeCount = placeCountBySunrei.values.sum(),
+            placeCount = distinctPlaceCount,
             nearestDistanceMeters = null
         )
 
@@ -224,7 +215,7 @@ class SourceService(
                 id = sid,
                 sourceId = id,
                 sourceName = sourceName,
-                sourceType = AppSourceType.valueOf(sourceType.name),
+                sourceType = sourceType.toDtoType(),
                 title = row[Sunreis.title],
                 summary = row[Sunreis.summary],
                 link = row[Sunreis.link],
@@ -303,7 +294,7 @@ class SourceService(
         val st = SourceType.valueOf(this[Sources.type])
         return SourceDTO(
             id = id,
-            type = AppSourceType.valueOf(st.name),
+            type = st.toDtoType(),
             name = this[Sources.name],
             nameEn = this[Sources.nameEn],
             nameKo = this[Sources.nameKo],

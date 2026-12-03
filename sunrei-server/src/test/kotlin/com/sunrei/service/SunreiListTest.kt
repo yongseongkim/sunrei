@@ -1,18 +1,14 @@
 package com.sunrei.service
 
+import com.sunrei.TestDatabase
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.SunreiSort
 import com.sunrei.model.SourceType
 import kotlinx.datetime.Clock
-import org.flywaydb.core.Flyway
-import org.jetbrains.exposed.sql.Database
 import org.jetbrains.exposed.sql.transactions.transaction
-import org.junit.AfterClass
 import org.junit.Before
 import org.junit.BeforeClass
 import org.junit.Test
-import org.testcontainers.postgresql.PostgreSQLContainer
-import org.testcontainers.utility.DockerImageName
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -22,22 +18,11 @@ class SunreiListTest {
     private val service = SunreiService(PlaceService("list-secret"), TagService("list-secret"), "list-secret")
 
     companion object {
-        private val postgres = PostgreSQLContainer(
-            DockerImageName.parse("postgis/postgis:16-3.4-alpine").asCompatibleSubstituteFor("postgres")
-        ).withCreateContainerCmdModifier { it.withPlatform("linux/amd64") }
-
         @BeforeClass
         @JvmStatic
         fun startDatabase() {
-            postgres.start()
-            Flyway.configure().dataSource(postgres.jdbcUrl, postgres.username, postgres.password)
-                .locations("classpath:db/migration").load().migrate()
-            Database.connect(postgres.jdbcUrl, driver = "org.postgresql.Driver", user = postgres.username, password = postgres.password)
+            TestDatabase.connect()
         }
-
-        @AfterClass
-        @JvmStatic
-        fun stopDatabase() { postgres.stop() }
     }
 
     @Before

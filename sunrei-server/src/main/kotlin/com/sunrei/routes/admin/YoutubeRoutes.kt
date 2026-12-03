@@ -1,6 +1,5 @@
 package com.sunrei.routes.admin
 
-import com.sunrei.di.injectYoutubeService
 import com.sunrei.generated.dto.admin.CreateYoutubeExtractionRunRequest
 import com.sunrei.generated.dto.admin.CreateYoutubeVideoTextRequest
 import com.sunrei.generated.dto.admin.ReviewYoutubeExtractedPlaceRequest
@@ -9,6 +8,7 @@ import com.sunrei.generated.dto.admin.UpdateYoutubeVideoRequest
 import com.sunrei.generated.dto.admin.UpsertYoutubePlaylistRequest
 import com.sunrei.generated.dto.admin.YoutubeReviewStatus
 import com.sunrei.generated.dto.admin.YoutubeVideoStatus
+import com.sunrei.service.YoutubeService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
@@ -19,16 +19,16 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 
-fun Route.adminYoutubeRoutes() {
+fun Route.adminYoutubeRoutes(youtubeService: YoutubeService) {
     route("/youtube") {
         route("/playlists") {
             get {
-                call.respond(call.injectYoutubeService().listPlaylists())
+                call.respond(youtubeService.listPlaylists())
             }
 
             get("/{id}") {
                 val id = call.parameters["id"]!!
-                val playlist = call.injectYoutubeService().getPlaylist(id)
+                val playlist = youtubeService.getPlaylist(id)
                 if (playlist != null) call.respond(playlist)
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Playlist not found"))
             }
@@ -37,7 +37,7 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<UpsertYoutubePlaylistRequest>()
-                    call.respond(call.injectYoutubeService().upsertPlaylist(id, request))
+                    call.respond(youtubeService.upsertPlaylist(id, request))
                 }
             }
 
@@ -45,7 +45,7 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<SyncYoutubePlaylistVideosRequest>()
-                    call.respond(call.injectYoutubeService().syncPlaylistVideos(id, request))
+                    call.respond(youtubeService.syncPlaylistVideos(id, request))
                 }
             }
         }
@@ -54,7 +54,7 @@ fun Route.adminYoutubeRoutes() {
             get {
                 val params = call.request.queryParameters
                 call.handleErrors {
-                    val result = call.injectYoutubeService().listVideos(
+                    val result = youtubeService.listVideos(
                         playlistId = params["playlistId"],
                         status = params["status"]?.let { YoutubeVideoStatus.valueOf(it) },
                         nextToken = params["nextToken"],
@@ -66,7 +66,7 @@ fun Route.adminYoutubeRoutes() {
 
             get("/{id}") {
                 val id = call.parameters["id"]!!
-                val detail = call.injectYoutubeService().getVideoDetail(id)
+                val detail = youtubeService.getVideoDetail(id)
                 if (detail != null) call.respond(detail)
                 else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Video not found"))
             }
@@ -75,7 +75,7 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<UpdateYoutubeVideoRequest>()
-                    val updated = call.injectYoutubeService().updateVideo(id, request)
+                    val updated = youtubeService.updateVideo(id, request)
                     if (updated != null) call.respond(updated)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Video not found"))
                 }
@@ -85,7 +85,7 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<CreateYoutubeVideoTextRequest>()
-                    call.respond(HttpStatusCode.Created, call.injectYoutubeService().createText(id, request))
+                    call.respond(HttpStatusCode.Created, youtubeService.createText(id, request))
                 }
             }
 
@@ -93,14 +93,14 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<CreateYoutubeExtractionRunRequest>()
-                    call.respond(HttpStatusCode.Created, call.injectYoutubeService().createRun(id, request))
+                    call.respond(HttpStatusCode.Created, youtubeService.createRun(id, request))
                 }
             }
         }
 
         get("/texts/{id}") {
             val id = call.parameters["id"]!!
-            val text = call.injectYoutubeService().getText(id)
+            val text = youtubeService.getText(id)
             if (text != null) call.respond(text)
             else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Text not found"))
         }
@@ -109,7 +109,7 @@ fun Route.adminYoutubeRoutes() {
             get {
                 val params = call.request.queryParameters
                 call.handleErrors {
-                    val result = call.injectYoutubeService().listPlaces(
+                    val result = youtubeService.listPlaces(
                         reviewStatus = params["reviewStatus"]?.let { YoutubeReviewStatus.valueOf(it) },
                         playlistId = params["playlistId"],
                         videoId = params["videoId"],
@@ -124,7 +124,7 @@ fun Route.adminYoutubeRoutes() {
                 val id = call.parameters["id"]!!
                 call.handleErrors {
                     val request = call.receive<ReviewYoutubeExtractedPlaceRequest>()
-                    val reviewed = call.injectYoutubeService().reviewPlace(id, request)
+                    val reviewed = youtubeService.reviewPlace(id, request)
                     if (reviewed != null) call.respond(reviewed)
                     else call.respond(HttpStatusCode.NotFound, mapOf("error" to "Extracted place not found"))
                 }

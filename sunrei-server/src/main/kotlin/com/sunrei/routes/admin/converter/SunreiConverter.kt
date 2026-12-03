@@ -16,8 +16,13 @@ import com.sunrei.model.Sunrei
 import com.sunrei.model.SunreiSpot
 import com.sunrei.model.Tag
 
-fun ModelSourceType.toDtoType(): com.sunrei.generated.dto.admin.SourceType =
-    com.sunrei.generated.dto.admin.SourceType.valueOf(name)
+fun ModelSourceType.toDtoType(): com.sunrei.generated.dto.admin.SourceType = when (this) {
+    ModelSourceType.YOUTUBE -> com.sunrei.generated.dto.admin.SourceType.YOUTUBE
+    ModelSourceType.INSTAGRAM -> com.sunrei.generated.dto.admin.SourceType.INSTAGRAM
+    ModelSourceType.TV -> com.sunrei.generated.dto.admin.SourceType.TV
+    ModelSourceType.ANIME -> com.sunrei.generated.dto.admin.SourceType.ANIME
+    ModelSourceType.OTHER -> com.sunrei.generated.dto.admin.SourceType.OTHER
+}
 
 fun Source.toDTO(): SourceDTO = SourceDTO(
     id = id,

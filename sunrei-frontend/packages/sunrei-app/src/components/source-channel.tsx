@@ -20,13 +20,12 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
   const search = useTranslations('search');
   const td = useTranslations('detail');
   const typeT = useTranslations('sourceType');
-  const mapCenter = useMapStore((s) => s.mapCenter);
   const clearSources = useMapStore((s) => s.clearSources);
   const enterPreview = useUiStore((s) => s.enterVideoPreview);
   const sourceFromSearch = useUiStore((s) => s.sourceFromSearch);
   const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
-  const { data, isLoading } = useSourceDetail(sourceId, mapCenter);
+  const { data, isLoading } = useSourceDetail(sourceId);
 
   const back = () => {
     clearSources();
@@ -92,7 +91,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
             <button
               key={s.id}
               type="button"
-              onClick={() => enterPreview(s.id, 'source')}
+              onClick={() => enterPreview(s.id)}
               className="rounded-xl border border-line bg-card px-[13px] py-[11px] text-left transition-colors hover:border-ink3/40"
             >
               <div className="text-[14px] font-extrabold text-foreground">{s.title}</div>

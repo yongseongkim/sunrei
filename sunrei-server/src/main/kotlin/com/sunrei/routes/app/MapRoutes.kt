@@ -1,7 +1,5 @@
 package com.sunrei.routes.app
 
-import com.sunrei.di.injectPlaceService
-import com.sunrei.di.injectSunreiSpotService
 import com.sunrei.generated.dto.app.BoundsDTO
 import com.sunrei.generated.dto.app.ListPlacesResult
 import com.sunrei.routes.app.converter.toDTO
@@ -13,11 +11,9 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.mapRoutes() {
+fun Route.mapRoutes(placeService: PlaceService, spotService: SunreiSpotService) {
     route("/map") {
         get {
-            val placeService: PlaceService = call.injectPlaceService()
-            val spotService: SunreiSpotService = call.injectSunreiSpotService()
             val p = call.request.queryParameters
 
             val centerLat = p["centerLat"]?.toDoubleOrNull()

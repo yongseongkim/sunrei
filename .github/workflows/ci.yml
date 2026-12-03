@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Server (Gradle test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run server tests
+        run: ./sunrei-server/gradlew -p sunrei-server test --no-daemon
+
+  frontend:
+    name: Frontend (typecheck, lint, test, build, codegen)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: sunrei-frontend/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install dependencies
+        working-directory: sunrei-frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        working-directory: sunrei-frontend
+        run: pnpm typecheck
+
+      - name: Lint
+        working-directory: sunrei-frontend
+        run: pnpm lint
+
+      - name: Unit tests
+        working-directory: sunrei-frontend
+        run: pnpm test
+
+      - name: Check OpenAPI codegen drift
+        working-directory: sunrei-frontend
+        run: |
+          pnpm codegen
+          git diff --exit-code packages/sunrei-app/src/dto packages/sunrei-admin/src/api/admin
+
+      - name: Build
+        working-directory: sunrei-frontend
+        env:
+          NEXT_PUBLIC_API_URL: https://sunrei-api.example.invalid
+          NEXT_PUBLIC_GOOGLE_MAPS_API_KEY: dummy-ci-key
+          NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID: dummy-ci-map-id
+          NEXT_PUBLIC_GOOGLE_CLIENT_ID: dummy-ci-client-id
+        run: pnpm build
+
+  collectors:
+    name: Collectors (ruff + unittest)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Lint collector scripts
+        run: uvx ruff check --config .claude/scripts/pyproject.toml .claude/scripts
+
+      - name: Run common collector tests
+        run: python3 -m unittest discover -s .claude/scripts/common/tests
+
+      - name: Run YouTube collector tests
+        run: python3 -m unittest discover -s .claude/scripts/youtube/tests
+
+      - name: Run Instagram collector tests
+        run: python3 -m unittest discover -s .claude/scripts/instagram/tests
+
+      - name: Run offline place-matching evaluation
+        run: python3 .claude/scripts/youtube/eval_matching.py
+
+  helm:
+    name: Helm chart version parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check chart and image tag versions
+        run: bash scripts/check-helm-versions.sh

@@ -17,8 +17,8 @@ Sunrei는 영화, 드라마, 애니메이션, YouTube 영상, Instagram 게시�
   `app-api-spec.yaml`은 공개 API, `admin-api-spec.yaml`은 어드민 API이며, 서버와 프론트엔드 DTO는 모두 이 명세에서 생성한다.
 - `deploy/`: Dockerfile, Helm chart, SOPS로 암호화한 Secret이 있다.
   배포 절차는 `deploy/README.md`에 있다.
-- `scripts/release.sh`: 릴리스 태그를 만들어 배포를 시작한다.
-- `.claude/scripts/youtube/`, `.claude/scripts/instagram/`, `.agents/skills/`: YouTube 영상과 Instagram 게시물에서 장소를 수집하는 스크립트와 Claude Code 스킬이다.
+- `scripts/release.sh`, `scripts/check-helm-versions.sh`, `.github/workflows/ci.yml`: 릴리스 태그 생성, Helm 버전 일치 검사, PR/push CI 워크플로다.
+- `.claude/scripts/common/`, `.claude/scripts/youtube/`, `.claude/scripts/instagram/`, `.agents/skills/`: YouTube 영상과 Instagram 게시물에서 장소를 수집하는 공통 패키지·스크립트와 스킬이다.
 
 ## API 명세와 코드 생성
 
@@ -113,12 +113,9 @@ Sunrei는 같은 영상의 타임라인과 확인한 장면을 재사용하고, 
 
 등록한 플레이리스트의 새 영상에서 장소 후보를 추출하고, 어드민 검토를 거쳐 SunreiSpot으로 만든다.
 플레이리스트 표지는 YouTube `playlists.snippet.thumbnails`에서 받아 `/admin/images/upload-url`로 다운로드·리사이즈해 S3에 저장하고, 반환된 크기별 URL과 실제 너비·높이를 Sunrei의 `images`에 저장한다. 신규 생성·등록·갱신에서 이 경로를 쓰며, 빈 표지와 동일한 YouTube 표지만 이전하고 이미 S3에 저장한 표지와 다른 대표 이미지는 유지한다. `playlist_covers.py`로 영상·장소 재수집 없이 기존 등록 항목의 표지를 이전할 수 있으며 기본은 dry-run이다. 영상별 표지와 채널 아바타는 기존 URL 저장 방식을 유지한다.
-수집 스크립트와 스킬은 `/admin/youtube/*` admin API로 같은 DB 상태를 읽고 쓴다.
-S3에 플레이리스트나 채널 registry JSON을 따로 저장하거나 갱신하지 않는다.
-`GET /admin/resources/youtube/{channelId}`는 등록 플레이리스트와 채널 URL로 Source를 찾아 그 아래의 live Sunrei·spot을 DB에서 읽는 조회 API다.
-같은 경로의 JSON 저장 PUT은 제공하지 않으며 S3는 서비스 이미지 저장에 사용한다.
+수집 스크립트와 스킬은 `/admin/youtube/*` admin API로 같은 DB 상태를 읽고 쓰며, `GET /admin/resources/youtube/{channelId}`도 DB의 live Sunrei·spot을 조회한다.
 YouTube가 데이터센터 IP에서 오는 자막과 영상 다운로드를 막으므로, 수집은 클러스터가 아닌 개인 머신에서 실행한다.
-실행 방법은 `.claude/scripts/youtube/AUTOMATION.md`에, 테이블별 설명은 `sunrei-server/src/main/resources/db/migration/V2__youtube_collection.sql` 주석에 있다.
+실행 방법은 `.claude/scripts/youtube/AUTOMATION.md`에, 테이블별 설명은 `sunrei-server/src/main/resources/db/migration/V2__youtube_collection.sql`과 `V8__idempotency_and_integrity_constraints.sql`에 있다.
 
 - `youtube_video.status`: `PENDING`과 `FAILED`가 처리 대상이고, 추출이 끝나면 `REVIEW_PENDING`, 후보 검토가 모두 끝나면 `COMPLETED`가 된다.
   기준선으로 등록한 기존 영상과, 음성·영상 다운로드가 멤버십 전용으로 거부된 영상은 `SKIPPED`이며 다시 처리하지 않는다.
@@ -136,8 +133,8 @@ YouTube가 데이터센터 IP에서 오는 자막과 영상 다운로드를 막�
   이름·지역·구체적인 지점의 원문 근거를 확인한 `ready` 후보만 Google에서 조회하며, 결과 비교를 통과한 제안만 어드민 후보의 장소로 보낸다.
   웹 리서치가 필요한 후보는 검색하지 않고 검토 대상으로 남긴다.
 - 로컬 `stage-store/`는 입력·정책·코드 해시를 검증하는 재시작 캐시다. 실행 ID, 후보 ID, 단계별 시도와 실패 이력을 보존하며 DB의 플레이리스트 상태를 대신하지 않는다.
-  실행 결과의 `rawOutput`에는 단계 산출물과 작성자 댓글을 함께 저장한다. 최종 승인은 계속 어드민이 한다.
-  메타데이터와 댓글의 시각 없음은 장면 0초와 구분한다.
+  실행 결과의 `rawOutput`에는 단계 산출물과 작성자 댓글을 함께 저장하며, 메타데이터·댓글 근거는 `startSeconds: null`로 장면 0초와 구분한다. 최종 승인은 계속 어드민이 한다.
+- 공통 HTTP·SOPS·원자적 JSON I/O·Google Places 매칭 가드는 `.claude/scripts/common/`에 두며, `.claude/scripts/youtube/eval_matching.py`로 매칭 가드의 오프라인 회귀를 검증한다.
 
 ## Instagram 수집
 
@@ -159,8 +156,7 @@ YouTube 수집과 같은 구조이며, 수집 스크립트와 스킬은 `/admin/
 
 - 릴리스: `./scripts/release.sh`가 다음 patch 버전 태그를 push하면, GitHub Actions가 admin, app, server, migration 이미지를 linux/arm64로 빌드해 GHCR `ghcr.io/yongseongkim/sunrei/<name>`에 올리고 `deploy/helm`의 버전을 `main`에 커밋한다.
 - 배포: homelab k3s의 ArgoCD가 `main`의 `deploy/helm`을 자동 동기화하고, 새 Pod보다 먼저 migration Job이 Flyway migrate를 실행한다.
-- 버전 표기: git 태그와 chart `appVersion`은 `v0.12.0`처럼 `v`를 붙이고, 이미지 태그와 chart `version`은 `0.12.0`처럼 붙이지 않는다.
-  둘이 어긋나면 `ImagePullBackOff`가 난다.
+- 버전 표기: git 태그와 chart `appVersion`은 `v0.12.0`처럼 `v`를 붙이고, 이미지 태그와 chart `version`은 `0.12.0`처럼 붙이지 않는다(`scripts/check-helm-versions.sh`와 CI가 검증).
 - 서비스: namespace `sunrei`에서 server는 3100, app은 3101, admin은 3102 포트로 돈다.
 - 공개 주소: app은 `sunrei.yongseongkimm.com`, admin은 `sunrei-admin.yongseongkimm.com`, server는 `sunrei-api.yongseongkimm.com`이다.
   Cloudflare Tunnel 연결은 homelab-infra가 관리한다.

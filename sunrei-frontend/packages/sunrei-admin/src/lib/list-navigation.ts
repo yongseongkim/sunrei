@@ -9,6 +9,10 @@ type Browser = Pick<Window, 'history' | 'location'>;
 const RETURN_KEY = 'sunreiAdminReturn';
 let pendingVisit: { href: string; returnTo: string } | undefined;
 
+export function resetPendingVisitForTest() {
+  pendingVisit = undefined;
+}
+
 const relative = (url: URL) => url.pathname + url.search + url.hash;
 
 export function listQueryUrl(current: string, key: string, value: string): string {

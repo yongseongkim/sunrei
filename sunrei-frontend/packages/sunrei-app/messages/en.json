@@ -10,10 +10,8 @@
   "list": {
     "title": "Places near map center",
     "placesNear": "{count, plural, one {# place near you} other {# places near you}}",
-    "sortedByDistance": "Sorted by distance",
     "showList": "Show list",
     "empty": "No places here yet",
-    "inVideos": "In {count, plural, one {# video} other {# videos}}",
     "showPrevious": "Showing previous area",
     "searchNearby": "Search nearby",
     "finding": "Finding spots…",
@@ -35,9 +33,6 @@
     "channels": "Channels & programs",
     "videos": "Series",
     "noResults": "No results",
-    "addSource": "Add source",
-    "applied": "Source added",
-    "tapToRemove": "FILTERING · TAP TO REMOVE",
     "moveMap": "Move map",
     "open": "Open",
     "back": "Back to search"
@@ -56,7 +51,6 @@
     "mentions": "Mentions",
     "context": "Context",
     "directions": "Directions",
-    "backToList": "Back to list",
     "spotCount": "{count, plural, one {# place} other {# places}}",
     "viewOnGoogleMaps": "View on Google Maps",
     "googleInfo": "Google info",
@@ -81,7 +75,6 @@
   },
   "geo": {
     "useLocation": "Use my location",
-    "denied": "Showing Seoul",
     "browseSeoul": "Browse Seoul instead",
     "primingTitle": "See what's around you",
     "primingBody": "Sunrei centers the map on your location to show the places featured near you. You can browse anywhere without sharing it.",

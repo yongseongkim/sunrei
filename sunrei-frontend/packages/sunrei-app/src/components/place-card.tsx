@@ -6,12 +6,7 @@ import { ChevronRight } from 'lucide-react';
 import { useUiStore } from '@/stores/ui-store';
 import { Avatar, sourceAvatarUrl } from '@/components/wf';
 import { useTagLabel } from '@/lib/i18n';
-
-function formatDistance(m?: number | null) {
-  if (m == null) return '';
-  if (m < 1000) return `${Math.round(m)} m`;
-  return `${(m / 1000).toFixed(1)} km`;
-}
+import { formatDistance } from '@/domain/map';
 
 /** 카드와 같은 자리에 장소 이름, 눈썹, 언급 한 줄 모양의 막대를 깜빡이며 보여 준다. */
 export function PlaceCardSkeleton() {

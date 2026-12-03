@@ -1,6 +1,5 @@
 package com.sunrei.routes.app
 
-import com.sunrei.di.injectSearchService
 import com.sunrei.service.SearchService
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.response.respond
@@ -8,10 +7,9 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 
-fun Route.searchRoutes() {
+fun Route.searchRoutes(searchService: SearchService) {
     route("/search") {
         get {
-            val searchService: SearchService = call.injectSearchService()
             val q = call.request.queryParameters["q"]
             if (q.isNullOrBlank()) {
                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "q is required"))

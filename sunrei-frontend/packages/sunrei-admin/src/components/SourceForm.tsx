@@ -1,5 +1,6 @@
 'use client';
 
+import { getApiErrorMessage } from '@/lib/api-client';
 import { sourceSchema, SourceFormValue } from '@/lib/schemas';
 import { useCreateSource, useSource, useUpdateSource } from '@/lib/hooks/use-sources';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -16,15 +17,15 @@ import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useReturnToList } from '@/lib/hooks/use-list-navigation';
 import { CreateSourceRequest, UpdateSourceRequest } from '@/api/admin';
+import { isLinkOutSource, SOURCE_TYPES } from '@/lib/source-types';
 
-type SourceFormProps = {
-  mode: 'create' | 'edit';
-  sourceId?: string;
-};
+type SourceFormProps =
+  | { mode: 'create' }
+  | { mode: 'edit'; sourceId: string };
 
-const TYPES: SourceFormValue['type'][] = ['YOUTUBE', 'INSTAGRAM', 'TV', 'ANIME', 'OTHER'];
-
-export default function SourceForm({ mode, sourceId }: SourceFormProps) {
+export default function SourceForm(props: SourceFormProps) {
+  const mode = props.mode;
+  const sourceId = props.mode === 'edit' ? props.sourceId : undefined;
   const returnToList = useReturnToList('/sources');
   const { data: source, isLoading } = useSource(sourceId || '');
   const createMutation = useCreateSource();
@@ -65,17 +66,18 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
   }, [source, reset]);
 
   const type = watch('type');
-  const linksOut = type === 'YOUTUBE' || type === 'INSTAGRAM';
+  const linksOut = isLinkOutSource(type);
 
   const onSubmit = (data: SourceFormValue) => {
+    const isLinkOut = isLinkOutSource(data.type);
     const payload: CreateSourceRequest = {
       type: data.type,
-      name: data.name,
-      nameEn: data.nameEn || null,
-      nameKo: data.nameKo || null,
-      synopsis: data.synopsis || null,
-      externalUrl: data.externalUrl || null,
-      posterImage: data.posterImage ?? null,
+      name: data.name.trim(),
+      nameEn: isLinkOut ? null : data.nameEn?.trim() || null,
+      nameKo: isLinkOut ? null : data.nameKo?.trim() || null,
+      synopsis: isLinkOut ? null : data.synopsis?.trim() || null,
+      externalUrl: data.externalUrl?.trim() || null,
+      posterImage: isLinkOut ? (source?.posterImage ?? null) : (data.posterImage ?? null),
     };
 
     if (mode === 'edit' && sourceId) {
@@ -91,10 +93,8 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
   };
 
   const error =
-    (createMutation.error as { response?: { data?: { error?: string } } })?.response?.data
-      ?.error ||
-    (updateMutation.error as { response?: { data?: { error?: string } } })?.response?.data
-      ?.error ||
+    getApiErrorMessage(createMutation.error) ||
+    getApiErrorMessage(updateMutation.error) ||
     null;
 
   if (isLoading) {
@@ -132,7 +132,7 @@ export default function SourceForm({ mode, sourceId }: SourceFormProps) {
               <div className="space-y-2">
                 <Label>Type *</Label>
                 <div className="flex gap-2 flex-wrap">
-                  {TYPES.map((t) => (
+                  {SOURCE_TYPES.map((t) => (
                     <Button
                       key={t}
                       type="button"

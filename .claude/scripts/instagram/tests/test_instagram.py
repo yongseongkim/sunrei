@@ -82,6 +82,15 @@ class PlaceSearchTest(unittest.TestCase):
         self.assertEqual(wrong_branch["geocodeStatus"], "NAME_MISMATCH")
         self.assertIn("종로구", wrong_branch["geocodeWarning"])
 
+    def test_from_result_flags_extra_words_and_geocode_skips_unnamed(self):
+        from place_search import geocode
+
+        extra_word_result = dict(GOOGLE, displayName={"text": "옛집국수"})
+        flagged = from_result({"name": "옛집", "area": "서울 중구 필동"}, extra_word_result)
+        self.assertEqual(flagged["geocodeStatus"], "NAME_MISMATCH")
+        self.assertIn("국수", flagged["geocodeWarning"])
+        self.assertEqual(geocode("unused-key", {"name": "상호 미상 식당", "area": "서울"})["geocodeStatus"], "NOT_SEARCHED")
+
 
 class ExtractionInputTest(unittest.TestCase):
     def test_evidence_inputs_keep_speech_and_drop_ocr_noise(self):
@@ -115,7 +124,7 @@ class ExtractionRunTest(unittest.TestCase):
             {"source": "caption", "quote": "성수 본점"},
             {"source": "speech", "quote": "없는 말"},
         ], EVIDENCE)
-        self.assertEqual([item["startSeconds"] for item in items], [3.2, 4.0, 0.0, 0.0])
+        self.assertEqual([item["startSeconds"] for item in items], [3.2, 4.0, None, None])
 
     def test_candidate_and_run_request(self):
         place = {"name": "전자방 필동점", "nameFound": True, "aliases": ["필동전자방"], "category": "중식당", "area": "서울 중구 필동",
