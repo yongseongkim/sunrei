@@ -115,7 +115,7 @@ class ExtractionRunTest(unittest.TestCase):
             {"source": "caption", "quote": "성수 본점"},
             {"source": "speech", "quote": "없는 말"},
         ], EVIDENCE)
-        self.assertEqual([item["startSeconds"] for item in items], [3.2, 4.0, 0.0, 0.0])
+        self.assertEqual([item["startSeconds"] for item in items], [3.2, 4.0, None, None])
 
     def test_candidate_and_run_request(self):
         place = {"name": "전자방 필동점", "nameFound": True, "aliases": ["필동전자방"], "category": "중식당", "area": "서울 중구 필동",

@@ -13,7 +13,7 @@ import os
 import re
 from pathlib import Path
 
-from _common import http_json, load_google_api_key, video_metadata, workspace
+from _common import http_json, load_google_api_key, video_metadata, workspace, write_json_atomic
 import geocode
 from stage_store import StageStore
 from structured_agent import run_structured
@@ -224,9 +224,7 @@ def match_identity(identity, api_key, lookup=google_lookup):
 
 
 def write_json(path, value):
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    write_json_atomic(path, value)
 
 
 def run_workflow(run_dir, candidates, api_key, metadata=None, timeline=None, comments=None):

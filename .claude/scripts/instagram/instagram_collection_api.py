@@ -7,11 +7,13 @@ production). Requests, tokens, and errors come from the YouTube collection
 client.
 """
 
+import copy
+import json
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from collection_api import CollectionApi, CollectionApiError, json_string  # noqa: E402,F401
+from collection_api import CollectionApi, CollectionApiError, json_string, marker_document, workflow_write_key  # noqa: E402,F401
 
 POSTS_PER_UPSERT = 100
 
@@ -90,10 +92,63 @@ class InstagramCollectionApi(CollectionApi):
             "fullText": full_text,
             "params": json_string(params),
         }
-        return self.request("POST", f"/admin/instagram/posts/{post_id}/texts", body)
+        path = f"/admin/instagram/posts/{post_id}/texts"
+        if not self.resume_writes:
+            return self.request("POST", path, body)
+        settings = marker_document(params, "params")
+        settings.pop("workflowWriteKey", None)
+        body["params"] = json_string(settings)
+        key = workflow_write_key(body, "params", "workflowWriteKey")
+        settings["workflowWriteKey"] = key
+        body["params"] = json_string(settings)
+        return self._resumable_post_write(post_id, path, body, "texts", "params", "workflowWriteKey", key)
 
     def create_extraction_run(self, post_id, body):
-        return self.request("POST", f"/admin/instagram/posts/{post_id}/extraction-runs", body)
+        path = f"/admin/instagram/posts/{post_id}/extraction-runs"
+        if not self.resume_writes or body.get("status") != "SUCCEEDED":
+            return self.request("POST", path, body)
+        body = copy.deepcopy(body)
+        output = marker_document(body.get("rawOutput"), "rawOutput")
+        output.pop("_workflowWriteKey", None)
+        body["rawOutput"] = json_string(output)
+        key = workflow_write_key(body, "rawOutput", "_workflowWriteKey", ("startedAt", "finishedAt", "batchId"))
+        output["_workflowWriteKey"] = key
+        body["rawOutput"] = json_string(output)
+        return self._resumable_post_write(post_id, path, body, "runs", "rawOutput", "_workflowWriteKey", key)
+
+    def _stored_post_write(self, post_id, collection, document_field, marker, key):
+        detail = self.get_post(post_id)
+        if not isinstance(detail, dict) or not isinstance(detail.get(collection), list):
+            raise RuntimeError(f"Cannot verify stored {collection}: invalid post detail response")
+        for record in detail[collection]:
+            if not isinstance(record, dict):
+                raise RuntimeError(f"Cannot verify stored {collection}: invalid record")
+            document = record.get(document_field)
+            if isinstance(document, str):
+                try:
+                    document = json.loads(document)
+                except ValueError as error:
+                    raise RuntimeError(f"Cannot verify stored {collection}: invalid {document_field} JSON") from error
+            if not isinstance(document, dict) or document.get(marker) != key:
+                continue
+            if collection == "runs" and record.get("status") != "SUCCEEDED":
+                continue
+            if not record.get("id"):
+                raise RuntimeError(f"Cannot verify stored {collection}: matching record has no ID")
+            return record
+        return None
+
+    def _resumable_post_write(self, post_id, path, body, collection, document_field, marker, key):
+        existing = self._stored_post_write(post_id, collection, document_field, marker, key)
+        if existing is not None:
+            return existing
+        try:
+            return self.request("POST", path, body)
+        except RuntimeError:
+            existing = self._stored_post_write(post_id, collection, document_field, marker, key)
+            if existing is not None:
+                return existing
+            raise
 
     # ===== Extracted places =====
 

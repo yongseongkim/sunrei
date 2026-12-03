@@ -44,12 +44,31 @@ def resolve_source(token, channel, prod):
     return None, None
 
 
+def find_existing_sunrei_by_link(token, source_id, link, prod):
+    if not source_id or not link:
+        return None
+    next_token = None
+    while True:
+        qs = f"sourceId={urllib.parse.quote(source_id)}&size=100"
+        if next_token:
+            qs += f"&nextToken={urllib.parse.quote(next_token)}"
+        st, body = admin_api("GET", f"/admin/sunreis?{qs}", token, prod=prod)
+        if st != 200 or not isinstance(body, dict):
+            return None
+        for row in body.get("data", []):
+            if row.get("link") == link:
+                return row.get("id")
+        next_token = body.get("nextToken")
+        if not next_token:
+            return None
+
+
 def build_spots(locs, tag_ids):
     spots, skipped = [], 0
     for v in locs.get("videos", []):
         vtitle = (v.get("title") or "")[:128]
         for l in v.get("locations", []):
-            if not (l.get("latitude") and l.get("googleMapsId")):
+            if l.get("latitude") is None or l.get("longitude") is None or not l.get("googleMapsId"):
                 skipped += 1
                 continue
             spots.append({
@@ -133,6 +152,11 @@ def main():
             sys.exit(1)
         source_id = resp["id"]
         print(f"created source {source_id}")
+
+    existing_id = find_existing_sunrei_by_link(token, source_id, link, prod)
+    if existing_id:
+        print(f"\n⊘ link already exists -> {existing_id} (skipped cover upload and create)")
+        return
 
     images = upload_playlist_cover(
         CollectionApi(base_url=server_url(prod), token_provider=lambda: token), info

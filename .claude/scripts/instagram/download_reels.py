@@ -32,7 +32,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
-from _common import UA  # noqa: E402
+from _common import UA, write_json_atomic  # noqa: E402
 from graph_api import GraphApi, TokenExpired, log, shortcode_of  # noqa: E402
 
 SHORTCODE = re.compile(r"^[A-Za-z0-9_-]{5,}$")
@@ -76,9 +76,9 @@ def reel_urls(inputs):
 
 def existing_file(out_dir, code):
     single = out_dir / f"{code}.mp4"
-    if single.is_file():
+    if single.is_file() and single.stat().st_size > 0:
         return single.name
-    parts = sorted(out_dir.glob(f"{code}_*.mp4"))
+    parts = [p for p in sorted(out_dir.glob(f"{code}_*.mp4")) if p.is_file() and p.stat().st_size > 0]
     return parts[0].name if parts else None
 
 
@@ -151,6 +151,8 @@ def main():
     args = parse_args()
     out_dir = args.out_dir
     out_dir.mkdir(parents=True, exist_ok=True)
+    for leftover in out_dir.glob("*.part"):
+        leftover.unlink(missing_ok=True)
     status_path = out_dir / "status.json"
     status = json.loads(status_path.read_text()) if status_path.is_file() else {}
     reels = reel_urls(args.inputs)
@@ -160,9 +162,7 @@ def main():
         entry.update(status=state, file=file, error=error, updatedAt=datetime.now(timezone.utc).isoformat())
         if via:
             entry["via"] = via
-        temporary = status_path.with_suffix(".tmp")
-        temporary.write_text(json.dumps(status, ensure_ascii=False, indent=2) + "\n")
-        temporary.replace(status_path)
+        write_json_atomic(status_path, status)
 
     queue = []
     for code in reels:

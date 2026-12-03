@@ -7,11 +7,15 @@
 - All HTTP sets a real User-Agent (prod Cloudflare 403s urllib's default).
 """
 import base64
+import contextlib
+import fcntl
+import http.client
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -152,8 +156,49 @@ def http_json(method, url, headers=None, body=None, timeout=60):
             return e.code, (json.loads(raw) if raw else None)
         except Exception:
             return e.code, {"raw": raw.decode("utf-8", "replace")}
-    except (urllib.error.URLError, OSError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:
         return 0, {"error": str(e)}
+
+
+def write_json_atomic(path, value, *, indent=2):
+    """Write JSON via mkstemp + fsync + os.replace so crashes never truncate the target."""
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as file:
+            json.dump(value, file, ensure_ascii=False, indent=indent)
+            file.write("\n")
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(tmp_path, target)
+    except BaseException:
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+
+
+@contextlib.contextmanager
+def acquire_lock(lock_path):
+    """Ensure only one committed collector run executes at a time on this machine."""
+    path = Path(lock_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a+", encoding="utf-8") as handle:
+        try:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError(f"Another collector run holds {path}; wait for it to finish") from error
+        try:
+            handle.seek(0)
+            handle.truncate()
+            handle.write(f"{os.getpid()}\n")
+            handle.flush()
+            yield path
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
 def admin_api(method, path, token, body=None, prod=False):

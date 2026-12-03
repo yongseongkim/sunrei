@@ -24,9 +24,9 @@ import sys
 import time
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
-
-from graph_api import shortcode_of
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
+from _common import write_json_atomic  # noqa: E402
+from graph_api import shortcode_of  # noqa: E402
 
 SCRIPT_JSON = re.compile(r'<script type="application/json"[^>]*>(.*?)</script>', re.S)
 MISS_LIMIT = 5
@@ -109,48 +109,69 @@ def load(page, code):
 
 
 def save(path, results):
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n")
-    temporary.replace(path)
+    write_json_atomic(path, results)
+
+
+def collect_tags(pending, results, out_path, loader, delay=4.0):
+    """Read location tags for pending shortcodes, flushing trailing misses when a known post still loads."""
+    probe = next((code for code, value in results.items() if not value.get("miss")), None)
+    misses, missed, login_wall = 0, [], False
+
+    for index, code in enumerate(pending, 1):
+        media = loader(code)
+        if media:
+            results[code] = summarize(media)
+            misses, missed, probe = 0, [], code
+            tag = results[code]["location"]
+            print(f"[{index}/{len(pending)}] {code} {tag['name'] if tag else '-'}", flush=True)
+        else:
+            misses += 1
+            missed.append(code)
+            print(f"[{index}/{len(pending)}] {code} no media object (miss {misses})", flush=True)
+            if misses >= MISS_LIMIT:
+                if not probe or not loader(probe):
+                    print(f"stopping: {MISS_LIMIT} misses in a row and a known post no longer loads, likely a login wall", flush=True)
+                    login_wall = True
+                    break
+                print(f"  {probe} still loads; recording {len(missed)} posts as hidden from logged-out visitors", flush=True)
+                for missed_code in missed:
+                    results[missed_code] = {"location": None, "miss": True}
+                misses, missed = 0, []
+        save(out_path, results)
+        if delay > 0:
+            time.sleep(delay + random.uniform(0, 2))
+
+    # Flush 1..(MISS_LIMIT-1) trailing misses at the end of a batch if the probe still loads.
+    if missed and not login_wall and probe:
+        if loader(probe):
+            print(f"  {probe} still loads at batch end; recording {len(missed)} trailing misses", flush=True)
+            for missed_code in missed:
+                results[missed_code] = {"location": None, "miss": True}
+        else:
+            print("  known post stopped loading at batch end; likely a login wall", flush=True)
+            login_wall = True
+
+    save(out_path, results)
+    return results, login_wall
 
 
 def main():
+    from playwright.sync_api import sync_playwright
+
     args = parse_args()
     out_path = args.out_json
     results = json.loads(out_path.read_text()) if out_path.is_file() else {}
     pending = [code for code in shortcodes(args.inputs) if code not in results]
     print(f"{len(pending)} posts to read ({len(results)} cached)", flush=True)
-    probe = next((code for code, value in results.items() if not value.get("miss")), None)
-    misses, missed, login_wall = 0, [], False
 
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True, channel="chrome")
         page = browser.new_page(locale="ko-KR")
-        for index, code in enumerate(pending, 1):
-            media = load(page, code)
-            if media:
-                results[code] = summarize(media)
-                misses, missed, probe = 0, [], code
-                tag = results[code]["location"]
-                print(f"[{index}/{len(pending)}] {code} {tag['name'] if tag else '-'}", flush=True)
-            else:
-                misses += 1
-                missed.append(code)
-                print(f"[{index}/{len(pending)}] {code} no media object (miss {misses})", flush=True)
-                if misses >= MISS_LIMIT:
-                    if not probe or not load(page, probe):
-                        print(f"stopping: {MISS_LIMIT} misses in a row and a known post no longer loads, likely a login wall", flush=True)
-                        login_wall = True
-                        break
-                    print(f"  {probe} still loads; recording {len(missed)} posts as hidden from logged-out visitors", flush=True)
-                    for missed_code in missed:
-                        results[missed_code] = {"location": None, "miss": True}
-                    misses, missed = 0, []
-            save(out_path, results)
-            time.sleep(args.delay + random.uniform(0, 2))
-        browser.close()
+        try:
+            results, login_wall = collect_tags(pending, results, out_path, lambda c: load(page, c), delay=args.delay)
+        finally:
+            browser.close()
 
-    save(out_path, results)
     tagged = sum(1 for value in results.values() if value.get("location"))
     print(f"done: {len(results)} read, {tagged} with a location tag", flush=True)
     if login_wall:

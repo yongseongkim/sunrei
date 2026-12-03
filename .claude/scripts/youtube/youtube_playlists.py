@@ -58,8 +58,11 @@ def print_playlists(api):
 
 
 def register(api, api_key, playlist_id, sunrei_id, baseline, sync_enabled):
-    if api.get_playlist(playlist_id):
-        raise ValueError(f"Playlist {playlist_id} is already registered; use update")
+    existing = api.get_playlist(playlist_id)
+    if existing:
+        if existing.get("lastSyncedAt") is not None or existing.get("videoCount", 0) > 0:
+            raise ValueError(f"Playlist {playlist_id} is already registered; use update")
+        print(f"resuming incomplete registration for {playlist_id} (no synced videos yet)")
     remote = fetch_playlist(api_key, playlist_id)
     details = fetch_video_details(api_key, [item["videoId"] for item in remote["videos"]])
     api.upsert_playlist(playlist_id, playlist_input(remote, sunrei_id, sync_enabled))

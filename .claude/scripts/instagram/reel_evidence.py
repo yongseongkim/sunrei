@@ -22,11 +22,37 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "youtube"))
+from _common import write_json_atomic  # noqa: E402
 from extract_onscreen_text import is_noise  # noqa: E402
 
 MIN_CONFIDENCE = 0.3
 SAME_TEXT_RATIO = 0.85
 PERSISTENT_SHARE = 0.8
+PERMANENT_AUDIO_ERRORS = {"no audio track"}
+
+
+def is_complete_evidence(path, whisper_model, interval):
+    """Return True only when cached reel evidence matches parameters and has no transient errors."""
+    if not path.is_file():
+        return False
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    if data.get("whisperModel") != whisper_model or data.get("ocrInterval") != interval:
+        return False
+    audio = data.get("audio")
+    onscreen = data.get("onscreen")
+    if not isinstance(audio, dict) or not isinstance(onscreen, dict):
+        return False
+    audio_err = audio.get("error")
+    if audio_err and audio_err not in PERMANENT_AUDIO_ERRORS:
+        return False
+    if onscreen.get("error"):
+        return False
+    return True
 
 
 def parse_args():
@@ -100,7 +126,10 @@ def main():
     videos = sorted(args.video_dir.glob("*.mp4"))
     if args.only:
         videos = [v for v in videos if v.stem in set(args.only)]
-    pending = [v for v in videos if args.force or not (args.evidence_dir / f"{v.stem}.json").is_file()]
+    pending = [
+        v for v in videos
+        if args.force or not is_complete_evidence(args.evidence_dir / f"{v.stem}.json", args.whisper_model, args.interval)
+    ]
     print(f"{len(videos)} videos, {len(pending)} to process", flush=True)
     if not pending:
         return
@@ -122,9 +151,7 @@ def main():
         except Exception as error:
             result["onscreen"] = {"error": f"{type(error).__name__}: {error}"[:300]}
         out = args.evidence_dir / f"{video.stem}.json"
-        temporary = out.with_suffix(".tmp")
-        temporary.write_text(json.dumps(result, ensure_ascii=False, indent=1) + "\n")
-        temporary.replace(out)
+        write_json_atomic(out, result, indent=1)
         audio = result["audio"].get("error") or f"{len(result['audio']['segments'])} speech segments"
         screen = result["onscreen"].get("error") or f"{len(result['onscreen']['segments'])} on-screen texts"
         print(f"{video.stem}: {audio}, {screen} ({time.time() - started:.0f}s)", flush=True)

@@ -19,7 +19,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from _common import workspace
+from _common import workspace, write_json_atomic
 from structured_agent import providers, run_structured
 
 SCHEMA_VERSION = 1
@@ -72,11 +72,7 @@ def read_json(path):
 
 
 def write_json(path, value):
-    temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8") as file:
-        json.dump(value, file, ensure_ascii=False, indent=2)
-        file.write("\n")
-    temporary.replace(path)
+    write_json_atomic(path, value)
 
 
 def sha256_file(path):
@@ -492,6 +488,8 @@ def main():
     review_path = ws / "transcript_review.json"
     reviewed_path = ws / "transcripts.reviewed.json"
     review = load_review(review_path, ws, source_path, source_sha, args.restart)
+    last_saved_review = read_json(review_path) if review_path.is_file() else None
+    last_saved_reviewed = read_json(reviewed_path) if reviewed_path.is_file() else None
 
     requested = set(args.video_ids or [])
     videos = []
@@ -550,10 +548,15 @@ def main():
         plans.append((video, entry, chunks))
 
     def save_review():
-        review["updatedAt"] = utc_now()
+        nonlocal last_saved_review, last_saved_reviewed
         reviewed = update_reviewed_transcript(source, review, args.apply_confidence)
-        write_json(review_path, review)
-        write_json(reviewed_path, reviewed)
+        if not review_path.is_file() or review != last_saved_review:
+            review["updatedAt"] = utc_now()
+            write_json(review_path, review)
+            last_saved_review = copy.deepcopy(review)
+        if not reviewed_path.is_file() or reviewed != last_saved_reviewed:
+            write_json(reviewed_path, reviewed)
+            last_saved_reviewed = copy.deepcopy(reviewed)
 
     # Persist source revisions/invalidation first, even if the next agent fails.
     save_review()

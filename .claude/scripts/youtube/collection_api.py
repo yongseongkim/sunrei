@@ -12,6 +12,7 @@ import copy
 import hashlib
 import json
 import os
+import threading
 import urllib.parse
 
 from _common import PROD_SERVER, admin_token, http_json, jwt_is_usable
@@ -58,13 +59,15 @@ class CollectionApi:
         self.token_provider = token_provider
         self.token = None
         self.resume_writes = resume_writes
+        self._token_lock = threading.Lock()
 
     def _token(self):
-        if not self.token or not jwt_is_usable(self.token, minimum_seconds=300):
-            self.token = self.token_provider()
-            if not self.token:
-                raise RuntimeError("Could not resolve an admin API token")
-        return self.token
+        with self._token_lock:
+            if not self.token or not jwt_is_usable(self.token, minimum_seconds=300):
+                self.token = self.token_provider()
+                if not self.token:
+                    raise RuntimeError("Could not resolve an admin API token")
+            return self.token
 
     def request(self, method, path, body=None, query=None, timeout=120):
         if query:

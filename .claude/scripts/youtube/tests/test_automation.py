@@ -27,7 +27,6 @@ from renew_playlists import (
     reset_stale_processing,
     run_video,
     store_evidence_texts,
-    suggested_place,
     write_primary_transcript,
 )
 from review_transcripts import update_reviewed_transcript
@@ -471,9 +470,9 @@ class RenewalTests(unittest.TestCase):
         self.assertTrue(issubclass(MembersOnlyVideo, RuntimeError))
 
     def test_unnamed_venues_are_left_for_the_reviewer(self):
-        place, warning = suggested_place("key", {"name": "제주 오리전골 식당 (상호 미확인)", "area": "제주"})
-        self.assertIsNone(place)
-        self.assertEqual(warning, geocode.UNNAMED_WARNING)
+        [dto] = place_inputs({"locations": [{"name": "제주 오리전골 식당 (상호 미확인)", "area": "제주"}]}, "key")
+        self.assertIsNone(dto["place"])
+        self.assertEqual(dto["geocodeWarning"], geocode.UNNAMED_WARNING)
         self.assertTrue(geocode.looks_unnamed("상호 미상 강남 한우 오마카세"))
         self.assertFalse(geocode.looks_unnamed("의령식당"))
 
