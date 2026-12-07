@@ -1,7 +1,6 @@
 # Sunrei Frontend
 
 Sunrei의 Next.js 앱 두 개를 담은 pnpm workspace다.
-도메인 용어(Source, Sunrei, SunreiSpot, Place, Tag)와 배포 방식은 [루트 AGENTS.md](../AGENTS.md)를 따른다.
 
 ## 구성
 
