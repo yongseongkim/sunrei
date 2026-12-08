@@ -11,4 +11,6 @@ testpaths = [
   "common/tests",
   "youtube/tests",
   "instagram/tests",
+  "animepilgrimage/tests",
+  "sunrei/tests",
 ]

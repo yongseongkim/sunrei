@@ -88,3 +88,13 @@ __pycache__/
 # Local agent/browser scratch artifacts
 .artifacts/
 .playwright-mcp/
+
+# Scraped data from animepilgrimage (regenerable via scripts/scrape-animepilgrimage.ts)
+scripts/animepilgrimage-anime-list.json
+scripts/animepilgrimage-by-anime/
+scripts/animepilgrimage-data.json
+scripts/animepilgrimage-netflix-matched.json
+scripts/animepilgrimage-netflix-unmatched.json
+scripts/animepilgrimage-netflix/
+scripts/animepilgrimage-progress.json
+scripts/netflix-kr-anime.json
