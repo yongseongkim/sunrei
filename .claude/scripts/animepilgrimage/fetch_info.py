@@ -1,12 +1,12 @@
 """
-Fetch anime info from animepilgrimage.com (cache-first).
+Fetch anime info from animepilgrimage.com (cache-first, stdlib only).
 
 Usage:
     # List mode: prints all anime as JSON to stdout
-    uv run --with requests python .claude/scripts/animepilgrimage/fetch_info.py --list
+    python3 .claude/scripts/animepilgrimage/fetch_info.py --list
 
     # Slug mode: fetches one anime's full data (incl. synopsis) and writes to --out
-    uv run --with requests python .claude/scripts/animepilgrimage/fetch_info.py \\
+    python3 .claude/scripts/animepilgrimage/fetch_info.py \\
         --slug shoshimin \\
         --out .claude/workspace/animepilgrimage/shoshimin/anime_info.json
 
@@ -16,7 +16,7 @@ Caches consulted in order:
     3. scripts/animepilgrimage-data.json  (slug mode — synopsis enrichment)
     4. https://api.animepilgrimage.com  (fallback)
 
-A cache entry is considered stale if its mtime is older than --max-age-days (default 30).
+A cache entry is considered stale if its mtime is older than --max-age-days (default 90).
 """
 
 import argparse
@@ -25,12 +25,11 @@ import sys
 import time
 from pathlib import Path
 
-import requests
+from _common import ROOT, http_json, read_json, write_json_atomic
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-LIST_FILE = REPO_ROOT / "scripts" / "animepilgrimage-anime-list.json"
-BY_ANIME_DIR = REPO_ROOT / "scripts" / "animepilgrimage-by-anime"
-MASTER_FILE = REPO_ROOT / "scripts" / "animepilgrimage-data.json"
+LIST_FILE = ROOT / "scripts" / "animepilgrimage-anime-list.json"
+BY_ANIME_DIR = ROOT / "scripts" / "animepilgrimage-by-anime"
+MASTER_FILE = ROOT / "scripts" / "animepilgrimage-data.json"
 API_BASE = "https://api.animepilgrimage.com"
 DEFAULT_MAX_AGE_DAYS = 90
 
@@ -43,45 +42,42 @@ def is_fresh(path: Path, max_age_days: int) -> bool:
 
 
 def fetch_with_retry(url: str, *, max_retries: int = 3) -> dict:
+    last_error = ""
     for attempt in range(max_retries):
-        try:
-            res = requests.get(url, timeout=30)
-            if res.ok:
-                return res.json()
-            if res.status_code == 429 or res.status_code >= 500:
-                delay = 2 ** (attempt + 1)
-                print(f"  retry {attempt + 1}/{max_retries} for {url} (status {res.status_code}), waiting {delay}s", file=sys.stderr)
-                time.sleep(delay)
-                continue
-            raise RuntimeError(f"HTTP {res.status_code} for {url}")
-        except requests.RequestException as e:
-            if attempt == max_retries - 1:
-                raise
+        status, body = http_json("GET", url, timeout=30)
+        if 200 <= status < 300 and isinstance(body, dict):
+            return body
+        retryable = status == 0 or status == 429 or status >= 500
+        last_error = f"HTTP {status} for {url}: {body}"
+        if not retryable:
+            raise RuntimeError(last_error)
+        if attempt < max_retries - 1:
             delay = 2 ** (attempt + 1)
-            print(f"  retry {attempt + 1}/{max_retries} for {url} ({e}), waiting {delay}s", file=sys.stderr)
+            print(
+                f"  retry {attempt + 1}/{max_retries} for {url} (status {status}), waiting {delay}s",
+                file=sys.stderr,
+            )
             time.sleep(delay)
-    raise RuntimeError(f"failed after {max_retries} retries: {url}")
+    raise RuntimeError(f"failed after {max_retries} retries: {last_error}")
 
 
 def load_list(max_age_days: int) -> list[dict]:
     if is_fresh(LIST_FILE, max_age_days):
-        return json.loads(LIST_FILE.read_text())
+        return read_json(LIST_FILE, default=[])
 
     print(f"List cache missing or stale; fetching from {API_BASE}/geo ...", file=sys.stderr)
     geo = fetch_with_retry(f"{API_BASE}/geo")
     anime_ids: list[str] = []
     seen: set[str] = set()
-    for feature in geo.get("features", []):
-        aid = feature.get("properties", {}).get("animeId")
-        if aid and aid not in seen:
-            seen.add(aid)
-            anime_ids.append(aid)
-
     place_count_by_anime: dict[str, int] = {}
     for feature in geo.get("features", []):
         aid = feature.get("properties", {}).get("animeId")
-        if aid:
-            place_count_by_anime[aid] = place_count_by_anime.get(aid, 0) + 1
+        if not aid:
+            continue
+        place_count_by_anime[aid] = place_count_by_anime.get(aid, 0) + 1
+        if aid not in seen:
+            seen.add(aid)
+            anime_ids.append(aid)
 
     entries: list[dict] = []
     for aid in anime_ids:
@@ -96,19 +92,18 @@ def load_list(max_age_days: int) -> list[dict]:
             "places": place_count_by_anime.get(aid, 0),
         })
 
-    LIST_FILE.parent.mkdir(parents=True, exist_ok=True)
-    LIST_FILE.write_text(json.dumps(entries, ensure_ascii=False, indent=2))
+    write_json_atomic(LIST_FILE, entries)
     return entries
 
 
 def find_anime_id(slug: str) -> str | None:
     by_file = BY_ANIME_DIR / f"{slug}.json"
     if by_file.is_file():
-        data = json.loads(by_file.read_text())
+        data = read_json(by_file, default={})
         return data.get("anime", {}).get("animeId")
 
-    if MASTER_FILE.is_file():
-        master = json.loads(MASTER_FILE.read_text())
+    master = read_json(MASTER_FILE)
+    if isinstance(master, dict):
         for entry in master.get("anime", {}).values():
             if entry.get("anime", {}).get("animeSlug") == slug:
                 return entry["anime"].get("animeId")
@@ -116,9 +111,9 @@ def find_anime_id(slug: str) -> str | None:
 
 
 def load_master_entry(slug: str) -> dict | None:
-    if not MASTER_FILE.is_file():
+    master = read_json(MASTER_FILE)
+    if not isinstance(master, dict):
         return None
-    master = json.loads(MASTER_FILE.read_text())
     for entry in master.get("anime", {}).values():
         if entry.get("anime", {}).get("animeSlug") == slug:
             return entry
@@ -139,7 +134,7 @@ def fetch_anime_full(anime_id: str, slug: str) -> dict:
         try:
             places.append(fetch_with_retry(f"{API_BASE}/place/{pid}"))
         except Exception as e:
-            print(f"  failed to fetch place {pid}: {e}", file=sys.stderr)
+            print(f"  failed to fetch place {pid} for {slug}: {e}", file=sys.stderr)
     return {
         "anime": detail.get("anime", {}),
         "placeCount": len(places),
@@ -149,20 +144,20 @@ def fetch_anime_full(anime_id: str, slug: str) -> dict:
 
 def load_slug(slug: str, max_age_days: int) -> dict:
     by_file = BY_ANIME_DIR / f"{slug}.json"
-    base: dict | None = None
     if is_fresh(by_file, max_age_days):
-        base = json.loads(by_file.read_text())
+        base = read_json(by_file, default={})
     else:
         anime_id = find_anime_id(slug)
         if not anime_id:
             list_entries = load_list(max_age_days)
             if not any(e.get("slug") == slug for e in list_entries):
                 raise RuntimeError(f"unknown slug: {slug}")
-            raise RuntimeError(f"could not resolve animeId for slug={slug}; run scrape-animepilgrimage.ts to refresh caches")
+            raise RuntimeError(
+                f"could not resolve animeId for slug={slug}; run scrape-animepilgrimage.ts to refresh caches"
+            )
         print(f"By-anime cache missing or stale for {slug}; fetching from API ...", file=sys.stderr)
         base = fetch_anime_full(anime_id, slug)
-        BY_ANIME_DIR.mkdir(parents=True, exist_ok=True)
-        by_file.write_text(json.dumps(base, ensure_ascii=False, indent=2))
+        write_json_atomic(by_file, base)
 
     anime = dict(base.get("anime", {}))
     if not anime.get("synopsis"):
@@ -202,8 +197,7 @@ def main() -> int:
     data = load_slug(args.slug, args.max_age_days)
     if args.out:
         out_path = Path(args.out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(data, ensure_ascii=False, indent=2))
+        write_json_atomic(out_path, data)
         print(f"wrote {out_path} ({data['placeCount']} places)", file=sys.stderr)
     else:
         print(json.dumps(data, ensure_ascii=False, indent=2))

@@ -1,170 +1,127 @@
 ---
 name: create-sunrei
-description: This skill should be used when the user asks to "create a sunrei", "save to sunrei", "post sunrei", or wants to finalize any source-to-sunrei workflow after Step 2 has produced a sunrei.json.
+description: This skill should be used when the user asks to "create a sunrei", "save to sunrei", "post sunrei", or wants to finalize a sunrei.json-based pipeline (such as animepilgrimage-to-sunrei) after Step 2 has produced a v2 sunrei.json.
 ---
 
-# Create Sunrei (Source-Agnostic)
+# Create Sunrei from `sunrei.json` (v2 Admin API)
 
-Step 3 of every source-to-sunrei pipeline. Reads a unified `sunrei.json` (CreateSunreiRequest + `_source` block), resolves tags, POSTs to `/admin/sunreis`, and updates the source's S3 registry on success.
+Step 3 for file-based source-to-Sunrei pipelines (e.g. `animepilgrimage-to-sunrei`). Reads a v2 `sunrei.json` (`CreateSunreiRequest` + `_source` block), resolves or creates the `Source`, matches or creates bilingual spot tags (`labelKo`/`labelEn`), checks for duplicate `Sunrei.link` in the DB, and POSTs to `/admin/sunreis` as a draft by default.
 
-This skill replaces the old `youtube-create-sunrei` and `animepilgrimage-create-sunrei` skills. Step 2 of each pipeline is now responsible for assembling `sunrei.json`.
+*(Note: YouTube and Instagram pipelines use their own DB-backed skills `youtube-create-sunrei` and `instagram-to-sunrei` via `/admin/youtube/*` and `/admin/instagram/*`.)*
 
 ## Prerequisites
 
-- `{workspace}/sunrei.json` exists, written by Step 2.
-- The sunrei-server is running.
-- `SUNREI_ADMIN_TOKEN` in `.claude/.env`. If missing/expired, run: `uv run --with requests python .claude/scripts/auth/login.py`.
-- For S3 registry update: `aws-vault` and `aws` CLI installed; user provides an aws-vault profile.
+- `{workspace}/sunrei.json` exists in v2 format, written by Step 2.
+- A reachable `sunrei-server`: `http://localhost:3030` by default, or production (`https://sunrei-api.yongseongkimm.com`) with `--prod`.
+- Admin JWT auth is resolved automatically by `common/sops.py`:
+  1. `SUNREI_ADMIN_TOKEN` environment variable or `.claude/.env` (if present and not expired)
+  2. Otherwise minted locally via `.claude/scripts/auth/mint_token.py` using SOPS + GCP KMS (`gcloud auth application-default login` if decryption fails).
 
-## Input shape
-
-`{workspace}/sunrei.json`:
+## Input Shape (`{workspace}/sunrei.json`)
 
 ```json
 {
+  "sourceId": null,
+  "published": false,
   "title": "...",
+  "summary": "...",
   "description": "...",
-  "link": "..." or null,
-  "tagIds": [],
+  "link": "https://www.animepilgrimage.com/kr/anime/shoshimin",
+  "images": [],
   "spots": [
     {
       "title": "...",
-      "description": "...",
-      "youtubeLink": "..." or null,
-      "place": {"name": "...", "address": "...", "latitude": ..., "longitude": ..., "googleMapsId": "..."},
-      "images": []
+      "context": "...",
+      "sourceLink": null,
+      "images": [],
+      "tagIds": [],
+      "place": {
+        "name": "...",
+        "address": "...",
+        "latitude": 35.41881,
+        "longitude": 136.75917,
+        "googleMapsId": "ChIJ...",
+        "category": "OTHER"
+      }
     }
   ],
-  "images": [],
   "_source": {
-    "type": "youtube" | "animepilgrimage" | ...,
-    "tagCandidates": ["...", "...", "..."],
-    "registryKey": "youtube/UC123.json",
-    "registryInit": {"channelName": "...", "link": "..."},
-    "summary": {"channelId": "UC123"},
-    "spotMetadata": [
-      {"videoId": "...", "videoTitle": "..."},
-      ...
+    "type": "animepilgrimage",
+    "slug": "shoshimin",
+    "source": {
+      "type": "ANIME",
+      "name": "...",
+      "nameKo": "...",
+      "nameEn": "...",
+      "synopsis": "...",
+      "externalUrl": null
+    },
+    "tagCandidates": [
+      {"labelKo": "애니메이션", "labelEn": "Anime"},
+      {"labelKo": "기후현", "labelEn": "Gifu"}
     ]
   }
 }
 ```
 
-The `_source` block is consumed by the helper and stripped before POSTing. `_source.tagCandidates` carries 3-5 tag names extracted by Step 2; the helper auto-creates any that don't already exist (no per-tag confirmation — the user can curate later in admin).
+- `_source` is consumed by the helper and stripped before POSTing.
+- Tags belong on spots (`spots[].tagIds`), not on the top-level Sunrei object. Resolved `_source.tagCandidates` are merged into every spot's `tagIds` (preserving any spot-specific `tagIds`).
+- Plain string tag candidates (e.g. `"성지순례"`) are also accepted and normalized to `labelKo = labelEn = value`, matching admin UI conventions.
+- Legacy v1 fields (`youtubeLink`, top-level `tagIds`, spot `description` without `context`) are rejected before any server call.
 
 ## Steps
 
-### 1. Server Configuration
+### 1. Select Target Server
 
-Ask the user for:
+Ask the user whether to target local (`http://localhost:3030`, default) or production (`--prod`, `https://sunrei-api.yongseongkimm.com`).
 
-- Server URL: Default `http://localhost:3030`, production `https://sunrei-api.yongseongkimm.com`
-
-Verify health:
+### 2. Dry-Run Preview
 
 ```bash
-curl -s {SERVER_URL}/health
-```
-
-Read `SUNREI_ADMIN_TOKEN` from `.claude/.env` (auto-loaded by the helper).
-
-### 2. AWS Vault Profile (if registryKey is set)
-
-If `_source.registryKey` is present in `sunrei.json`, ask the user which `aws-vault` profile to use. Without a profile the helper still POSTs the Sunrei but skips the S3 registry update (warning logged).
-
-### 3. Dry-Run Preview
-
-```bash
-uv run --with requests python .claude/scripts/sunrei/create.py \
+python3 .claude/scripts/sunrei/create.py \
   --workspace {workspace} \
-  --server {SERVER_URL} \
+  [--prod] \
   --dry-run
 ```
 
-The helper:
-- Fetches existing tags via `GET /admin/tags`
-- Matches `_source.tagCandidates` (case-insensitive name match) and resolves to existing IDs
-- Auto-creates new tags via `POST /admin/tags` for unmatched candidates
-- Writes `{workspace}/payload.json` (CreateSunreiRequest with finalized `tagIds`)
-- Prints a summary: title, spotCount, tagIds, matchedTags, createdTags, registryKey, sample spots
+The helper (non-mutating — zero POST requests):
+- Validates v2 schema invariants (title length, coordinate bounds, `PlaceCategory`)
+- Checks `/admin/sources` to see whether `_source.source` will be `reused` or `will_create`
+- Checks `/admin/sunreis?sourceId=...` if the Source exists to flag any duplicate `link`
+- Fetches `/admin/tags` and matches `_source.tagCandidates` case-insensitively by `labelKo` or `labelEn`, reporting misses under `willCreateTags`
+- Writes `{workspace}/payload.json` atomically and prints a JSON summary
 
-Display this to the user. If they want details, read `payload.json`.
+Display this preview to the user.
 
-### 4. User Confirmation
+### 3. User Confirmation
 
-Show the dry-run summary and ask the user to confirm before POSTing. For batch flows (multiple workspaces in one orchestrator run), confirm once up front.
+Ask the user to confirm before creating records. Confirm whether the Sunrei should remain a draft (default) or be published immediately (`--publish`).
 
-### 5. POST + Registry Update
+### 4. Create (Live)
 
 ```bash
-uv run --with requests python .claude/scripts/sunrei/create.py \
+python3 .claude/scripts/sunrei/create.py \
   --workspace {workspace} \
-  --server {SERVER_URL} \
-  --aws-profile {profile}
+  [--prod] \
+  [--source-id ID] \
+  [--publish]
 ```
 
 The helper:
-- Re-resolves tags (reads tags fresh, idempotent for matched IDs)
-- (If `--aws-profile` set and `registryKey` present) downloads the existing registry and warns if the source already has Sunreis there
-- POSTs `/admin/sunreis`
-- On 201:
-  - Writes `{workspace}/result.json` with `{sunreiId, spotIds, createdTags, matchedTags, registryUpdated, registryKey}`
-  - If `registryKey` present and `--aws-profile` set: appends a new entry to the registry and re-uploads
-- On 409: prints `existingId` from response and exits with code 2
-- On other error: prints body and exits with code 3
+- Reuses an existing `Source` of matching `type` (by `externalUrl`, then case-insensitive `name`/`nameKo`/`nameEn`) or creates one via `POST /admin/sources`
+- Pre-checks `GET /admin/sunreis?sourceId=...` for an existing active `link` — if found, exits with code `2` and `{"status": "conflict", "existingId": "..."}` without mutating tags or creating duplicates
+- Resolves bilingual tags via `GET /admin/tags` and creates unmatched ones via `POST /admin/tags` (`{labelKo, labelEn}`)
+- Attaches resolved `tagIds` to every spot and POSTs `/admin/sunreis`
+- On HTTP 201: writes `{workspace}/result.json` atomically with `{sunreiId, sourceId, sourceAction, title, published, spotCount, spotIds, matchedTags, createdTags}`
+- On HTTP 409: prints `existingId` and exits with code `2`
+- On other HTTP error: prints response body and exits with code `3`
 
-Pass `--no-registry` to suppress the S3 update even when `registryKey` is present (useful in dev).
+### 5. Finish
 
-### 6. Cleanup (Optional)
+Report the Source ID, Sunrei ID, draft/published state, admin edit URL (`https://sunrei-admin.yongseongkimm.com/sunreis/{sunreiId}/edit` in production), spot count, and created tags. Ask if the user wants to keep or clean up the workspace files.
 
-Ask the user if they want to keep or clean up the workspace files. The helper itself doesn't delete anything.
+## Error Handling
 
-## Registry shape
-
-`s3://sunrei-resources/{registryKey}` — the helper merges `_source.summary` into the new sunrei entry and `_source.spotMetadata[i]` into each spot. Example outputs:
-
-YouTube (`s3://sunrei-resources/youtube/UC123.json`):
-
-```json
-{
-  "channelName": "비밀이야 bimirya",
-  "link": "https://www.youtube.com/channel/UC123",
-  "sunreis": [
-    {
-      "sunreiId": "SR...",
-      "createdAt": "2026-05-10T...",
-      "channelId": "UC123",
-      "spots": [
-        {"spotId": "SS...", "videoId": "abc", "videoTitle": "..."}
-      ]
-    }
-  ]
-}
-```
-
-AnimePilgrimage (`s3://sunrei-resources/animepilgrimage.json`):
-
-```json
-{
-  "source": "animepilgrimage",
-  "sunreis": [
-    {
-      "sunreiId": "SR...",
-      "createdAt": "2026-05-10T...",
-      "slug": "shoshimin",
-      "title": "소시민 시리즈",
-      "spots": [
-        {"spotId": "SS...", "placeId": "...", "name": "Ishigure Coffee", "ep": 7}
-      ]
-    }
-  ]
-}
-```
-
-## Error handling
-
-- Tag fetch failure: warn but proceed without tags (don't block creation).
-- Tag creation 4xx: surface body to user, ask whether to skip the tag and proceed.
-- POST 401: token expired — ask the user to re-run the login script.
-- POST 409: print `existingId`, ask whether to skip or abort the batch.
-- S3 registry failure: the Sunrei is already created. Surface the error; the user can rerun a small fix script later.
+- Auth failure (exit code 1): verify `gcloud auth application-default login` for SOPS KMS decrypt, or export a valid `SUNREI_ADMIN_TOKEN` via `python3 .claude/scripts/auth/mint_token.py`.
+- Duplicate link (exit code 2): report `existingId` and ask whether to inspect/update the existing Sunrei in admin instead of creating a duplicate.
+- HTTP 4xx/5xx (exit code 3): inspect the response body and `{workspace}/payload.json`, fix the workspace input, and re-run (safe to retry thanks to Source reuse and `Sunrei.link` uniqueness).

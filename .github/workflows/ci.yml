@@ -102,6 +102,12 @@ jobs:
       - name: Run Instagram collector tests
         run: python3 -m unittest discover -s .claude/scripts/instagram/tests
 
+      - name: Run AnimePilgrimage collector tests
+        run: python3 -m unittest discover -s .claude/scripts/animepilgrimage/tests
+
+      - name: Run shared Sunrei creator tests
+        run: python3 -m unittest discover -s .claude/scripts/sunrei/tests
+
       - name: Run offline place-matching evaluation
         run: python3 .claude/scripts/youtube/eval_matching.py
 

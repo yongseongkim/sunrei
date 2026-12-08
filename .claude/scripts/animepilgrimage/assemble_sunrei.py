@@ -1,8 +1,8 @@
 """
-Assemble a unified sunrei.json from anime_info.json + locations.json.
+Assemble a v2 sunrei.json (Source -> Sunrei -> SunreiSpot -> Place) from anime_info.json + locations.json.
 
 Usage:
-    uv run python .claude/scripts/animepilgrimage/assemble_sunrei.py \\
+    python3 .claude/scripts/animepilgrimage/assemble_sunrei.py \\
         --slug shoshimin \\
         --workspace .claude/workspace/animepilgrimage
 
@@ -13,162 +13,211 @@ Reads:
 Writes:
     {workspace}/{slug}/sunrei.json       (CreateSunreiRequest + _source block)
 
-The output is consumed by .claude/scripts/sunrei/create.py (the shared Step 3 helper).
+The output is consumed by .claude/scripts/sunrei/create.py (Step 3).
 """
 
 import argparse
-import json
 import sys
 from collections import Counter
 from pathlib import Path
 
+from _common import (
+    ANIME_SITE_BASE,
+    JP_PREFECTURES,
+    VALID_PLACE_CATEGORIES,
+    is_valid_coordinates,
+    read_json,
+    truncate,
+    write_json_atomic,
+)
+
 TITLE_MAX = 128
-
-# Korean prefecture names matching reverse_geocode.py
-JP_PREF_KO = {
-    "hokkaido": "홋카이도", "aomori": "아오모리현", "iwate": "이와테현", "miyagi": "미야기현",
-    "akita": "아키타현", "yamagata": "야마가타현", "fukushima": "후쿠시마현", "ibaraki": "이바라키현",
-    "tochigi": "도치기현", "gunma": "군마현", "saitama": "사이타마현", "chiba": "치바현",
-    "tokyo": "도쿄도", "kanagawa": "가나가와현", "niigata": "니가타현", "toyama": "도야마현",
-    "ishikawa": "이시카와현", "fukui": "후쿠이현", "yamanashi": "야마나시현", "nagano": "나가노현",
-    "gifu": "기후현", "shizuoka": "시즈오카현", "aichi": "아이치현", "mie": "미에현",
-    "shiga": "시가현", "kyoto": "교토부", "osaka": "오사카부", "hyogo": "효고현",
-    "nara": "나라현", "wakayama": "와카야마현", "tottori": "돗토리현", "shimane": "시마네현",
-    "okayama": "오카야마현", "hiroshima": "히로시마현", "yamaguchi": "야마구치현",
-    "tokushima": "도쿠시마현", "kagawa": "카가와현", "ehime": "에히메현", "kochi": "고치현",
-    "fukuoka": "후쿠오카현", "saga": "사가현", "nagasaki": "나가사키현", "kumamoto": "구마모토현",
-    "oita": "오이타현", "miyazaki": "미야자키현", "kagoshima": "가고시마현", "okinawa": "오키나와현",
-}
+SUMMARY_MAX = 200
+CONTEXT_MAX = 2000
+PLACE_NAME_MAX = 200
+PLACE_ADDRESS_MAX = 300
+TAG_LABEL_MAX = 64
 
 
-def pick_localized(d, prefer):
+def pick_localized(d, prefer: list[str]) -> str:
     if not isinstance(d, dict):
         return ""
     for key in prefer:
         v = d.get(key)
         if isinstance(v, str) and v.strip():
-            return v
+            return v.strip()
     for v in d.values():
         if isinstance(v, str) and v.strip():
-            return v
+            return v.strip()
     return ""
 
 
-def pick_localized_list(d, prefer):
+def pick_localized_list(d, prefer: list[str]) -> list[str]:
     if not isinstance(d, dict):
         return []
     for key in prefer:
         v = d.get(key)
         if isinstance(v, list) and v:
-            return [s for s in v if isinstance(s, str) and s.strip()]
+            return [s.strip() for s in v if isinstance(s, str) and s.strip()]
     return []
 
 
-def truncate(s, n):
-    return s if len(s) <= n else s[: n - 1] + "…"
-
-
-def derive_tag_candidates(anime, places):
-    candidates: list[str] = ["애니메이션"]
-
-    studios_kr = pick_localized_list(anime.get("studio"), ["kr", "en", "ja"])
-    if studios_kr:
-        candidates.append(studios_kr[0])
-
-    pref_counts: Counter = Counter()
+def top_prefecture(places: list[dict]) -> tuple[str, str] | None:
+    pref_counts: Counter[str] = Counter()
     for p in places:
         city_id = p.get("cityId") or ""
         parts = city_id.split("-")
         if len(parts) >= 2 and parts[0] == "JP":
             pref_counts[parts[1]] += 1
-    if pref_counts:
-        top_pref = pref_counts.most_common(1)[0][0]
-        pref_ko = JP_PREF_KO.get(top_pref)
-        if pref_ko:
-            candidates.append(pref_ko)
+    if not pref_counts:
+        return None
+    top_slug = pref_counts.most_common(1)[0][0]
+    return JP_PREFECTURES.get(top_slug)
 
-    if len(candidates) < 3:
-        candidates.append("성지순례")
 
-    seen: set[str] = set()
-    out: list[str] = []
-    for c in candidates:
-        key = c.lower()
-        if key not in seen:
-            seen.add(key)
-            out.append(c)
+def derive_tag_candidates(anime: dict, places: list[dict]) -> list[dict[str, str]]:
+    raw_candidates: list[tuple[str, str]] = [("애니메이션", "Anime")]
+
+    studio_map = anime.get("studio")
+    studios_ko = pick_localized_list(studio_map, ["kr", "en", "ja"])
+    studios_en = pick_localized_list(studio_map, ["en", "kr", "ja"])
+    if studios_ko:
+        raw_candidates.append((studios_ko[0], studios_en[0] if studios_en else studios_ko[0]))
+
+    pref = top_prefecture(places)
+    if pref:
+        raw_candidates.append(pref)
+
+    if len(raw_candidates) < 3:
+        raw_candidates.append(("성지순례", "Pilgrimage"))
+
+    seen_ko: set[str] = set()
+    out: list[dict[str, str]] = []
+    for label_ko, label_en in raw_candidates:
+        ko = truncate(label_ko.strip(), TAG_LABEL_MAX)
+        en = truncate((label_en or label_ko).strip(), TAG_LABEL_MAX)
+        if not ko or ko.lower() in seen_ko:
+            continue
+        seen_ko.add(ko.lower())
+        out.append({"labelKo": ko, "labelEn": en})
         if len(out) >= 5:
             break
     return out
 
 
-def build_sunrei_json(anime_info, locations):
-    anime = anime_info.get("anime", {})
-    title = pick_localized(anime.get("title"), ["kr", "en", "ja"])
-    description = pick_localized(anime.get("synopsis"), ["kr", "en", "ja"])
-    slug = anime.get("animeSlug") or anime.get("slug") or locations.get("slug") or ""
+def build_summary(title: str, places: list[dict], spot_count: int) -> str:
+    pref = top_prefecture(places)
+    if pref:
+        base = f"{title} 성지순례 장소 모음 ({pref[0]}, {spot_count}곳)"
+    else:
+        base = f"{title} 성지순례 장소 모음 ({spot_count}곳)"
+    return truncate(base.strip(), SUMMARY_MAX)
 
+
+def build_sunrei_json(
+    anime_info: dict,
+    locations: dict,
+    *,
+    summary: str | None = None,
+    published: bool = False,
+    source_id: str | None = None,
+) -> dict:
+    anime = anime_info.get("anime", {})
+    title_map = anime.get("title") if isinstance(anime.get("title"), dict) else {}
+    title = pick_localized(title_map, ["kr", "en", "ja"])
+    title_ko = (title_map.get("kr") or "").strip() or None
+    title_en = (title_map.get("en") or "").strip() or None
+    synopsis = pick_localized(anime.get("synopsis"), ["kr", "en", "ja"]) or None
+    slug = (anime.get("animeSlug") or anime.get("slug") or locations.get("slug") or "").strip()
+
+    raw_places = locations.get("places", [])
     spots: list[dict] = []
-    spot_metadata: list[dict] = []
-    for place in locations.get("places", []):
-        spot_title = place.get("name") or pick_localized(
+    for place in raw_places:
+        lat = place.get("latitude")
+        lng = place.get("longitude")
+        if not is_valid_coordinates(lat, lng):
+            continue
+
+        spot_title = (place.get("name") or "").strip() or pick_localized(
             {"kr": place.get("nameKr"), "en": place.get("nameEn"), "ja": place.get("nameJa")},
             ["kr", "en", "ja"],
         )
         if not spot_title:
             continue
 
+        raw_category = place.get("category")
+        if raw_category is None:
+            category = "OTHER"
+        else:
+            category = str(raw_category).strip().upper()
+            if category not in VALID_PLACE_CATEGORIES:
+                raise ValueError(
+                    f"Unsupported PlaceCategory {raw_category!r} for place {spot_title!r}; "
+                    f"expected one of {sorted(VALID_PLACE_CATEGORIES)}"
+                )
+
         ep = place.get("ep")
         ep_type = place.get("type")
         if ep and ep_type == "EP":
-            spot_desc = f"{title} EP{ep} 등장 장소" if title else f"EP{ep} 등장 장소"
+            context = f"{title} EP{ep} 등장 장소" if title else f"EP{ep} 등장 장소"
         else:
-            spot_desc = f"{title} 등장 장소" if title else ""
+            context = f"{title} 등장 장소" if title else ""
 
-        place_obj = {
-            "name": spot_title,
-            "address": place.get("address") or "",
-            "latitude": place.get("latitude"),
-            "longitude": place.get("longitude"),
+        place_obj: dict = {
+            "name": truncate(spot_title, PLACE_NAME_MAX),
+            "address": truncate((place.get("address") or "").strip(), PLACE_ADDRESS_MAX),
+            "latitude": lat,
+            "longitude": lng,
+            "category": category,
         }
         if place.get("googleMapsId"):
             place_obj["googleMapsId"] = place["googleMapsId"]
 
         spots.append({
             "title": truncate(spot_title, TITLE_MAX),
-            "description": spot_desc,
-            "youtubeLink": None,
-            "place": place_obj,
+            "context": truncate(context, CONTEXT_MAX) if context else None,
+            "sourceLink": None,
             "images": [],
-        })
-        spot_metadata.append({
-            "placeId": place.get("placeId"),
-            "name": spot_title,
-            "ep": ep,
+            "tagIds": [],
+            "place": place_obj,
         })
 
+    link = f"{ANIME_SITE_BASE}/{slug}" if slug else None
+    resolved_summary = truncate(summary.strip(), SUMMARY_MAX) if summary else build_summary(title, raw_places, len(spots))
+
     return {
+        "sourceId": source_id,
+        "published": published,
         "title": truncate(title, TITLE_MAX),
-        "description": description,
-        "link": None,
-        "tagIds": [],
-        "spots": spots,
+        "summary": resolved_summary,
+        "description": synopsis,
+        "link": link,
         "images": [],
+        "spots": spots,
         "_source": {
             "type": "animepilgrimage",
-            "tagCandidates": derive_tag_candidates(anime, locations.get("places", [])),
-            "registryKey": "animepilgrimage.json",
-            "registryInit": {"source": "animepilgrimage"},
-            "summary": {"slug": slug, "title": truncate(title, TITLE_MAX)},
-            "spotMetadata": spot_metadata,
+            "slug": slug,
+            "source": {
+                "type": "ANIME",
+                "name": truncate(title, TITLE_MAX),
+                "nameKo": title_ko,
+                "nameEn": title_en,
+                "synopsis": synopsis,
+                # animepilgrimage.com은 수집 원본이므로 공식 시청 링크(externalUrl)로 넣지 않는다.
+                "externalUrl": None,
+            },
+            "tagCandidates": derive_tag_candidates(anime, raw_places),
         },
     }
 
 
-def main():
+def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--slug", required=True)
     parser.add_argument("--workspace", default=".claude/workspace/animepilgrimage")
+    parser.add_argument("--summary", help="override the one-line Sunrei summary")
+    parser.add_argument("--source-id", help="existing Source ID to bind directly")
+    parser.add_argument("--publish", action="store_true", help="mark Sunrei as published (default: draft)")
     args = parser.parse_args()
 
     workspace = Path(args.workspace) / args.slug
@@ -176,20 +225,26 @@ def main():
     locations_path = workspace / "locations.json"
     sunrei_path = workspace / "sunrei.json"
 
-    if not anime_info_path.is_file():
-        print(f"Error: missing {anime_info_path}", file=sys.stderr)
+    anime_info = read_json(anime_info_path)
+    if not isinstance(anime_info, dict):
+        print(f"Error: missing or invalid {anime_info_path}", file=sys.stderr)
         return 1
-    if not locations_path.is_file():
-        print(f"Error: missing {locations_path}", file=sys.stderr)
+    locations = read_json(locations_path)
+    if not isinstance(locations, dict):
+        print(f"Error: missing or invalid {locations_path}", file=sys.stderr)
         return 1
 
-    anime_info = json.loads(anime_info_path.read_text())
-    locations = json.loads(locations_path.read_text())
-
-    sunrei = build_sunrei_json(anime_info, locations)
-    sunrei_path.write_text(json.dumps(sunrei, ensure_ascii=False, indent=2))
+    sunrei = build_sunrei_json(
+        anime_info,
+        locations,
+        summary=args.summary,
+        published=args.publish,
+        source_id=args.source_id,
+    )
+    write_json_atomic(sunrei_path, sunrei)
     print(
-        f"wrote {sunrei_path} (title={sunrei['title']!r}, spots={len(sunrei['spots'])}, tagCandidates={sunrei['_source']['tagCandidates']})",
+        f"wrote {sunrei_path} (title={sunrei['title']!r}, spots={len(sunrei['spots'])}, "
+        f"tagCandidates={[t['labelKo'] for t in sunrei['_source']['tagCandidates']]})",
         file=sys.stderr,
     )
     return 0
