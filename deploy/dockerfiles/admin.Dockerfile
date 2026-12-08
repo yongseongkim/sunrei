@@ -28,6 +28,9 @@ COPY sunrei-frontend/packages/sunrei-admin/ ./packages/sunrei-admin/
 
 RUN pnpm --filter sunrei-admin build
 
+# Git이 빈 public 디렉터리를 추적하지 않으므로 runner COPY가 실패하지 않게 보장한다.
+RUN mkdir -p packages/sunrei-admin/public
+
 FROM node:22-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
