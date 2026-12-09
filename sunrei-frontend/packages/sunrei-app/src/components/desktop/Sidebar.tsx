@@ -29,9 +29,9 @@ export function Sidebar({
       <div className="border-b border-line px-4 pb-[14px] pt-[18px]">
         <div className="mb-[13px] flex items-center gap-2">
           <svg
-            viewBox="0 0 108 108"
+            viewBox="16 22 76 64"
             aria-hidden="true"
-            className="h-6 w-6 shrink-0 rounded-md border border-line/80 bg-white"
+            className="h-6 w-7 shrink-0"
           >
             <defs>
               <linearGradient id="sidebar-sunrei-p1" x1="18" y1="24" x2="40" y2="82" gradientUnits="userSpaceOnUse">
