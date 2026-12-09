@@ -2,8 +2,8 @@ apiVersion: v2
 name: sunrei
 description: Sunrei application - 성지순례 지도 플랫폼
 type: application
-version: 0.1.7
-appVersion: "v0.1.7"
+version: 0.1.8
+appVersion: "v0.1.8"
 keywords:
   - sunrei
 maintainers:
