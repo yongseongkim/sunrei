@@ -129,12 +129,15 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
   deep link와 방문 기록 연결은 `use-deep-link.ts`, 기록·URL·뒤로가기 규칙은 `src/lib/navigation-history.ts`, Google Places와 Geocoding 호출(TanStack Query 캐시 포함)은 `use-google-places.ts`에 있다.
 - `src/components/`: `map-view.tsx`는 OverlayView 핀을, `panels.tsx`는 검색, 장소 상세, 미리보기를 그린다.
   `source-channel.tsx`는 채널 화면, `desktop/`과 `mobile/`은 화면별 배치, `wf/`는 작은 공용 UI(`SheetModal` 포함)다.
+- 브랜드 아이콘은 3단 접힌 지도 심볼(`src/app/icon.svg`, `favicon.ico`, `apple-icon.png`)과 웹 앱 매니페스트(`src/app/manifest.ts`, `public/icon-192.png`, `public/icon-512.png`)로 제공한다.
+  데스크톱 사이드바 헤더(`src/components/desktop/Sidebar.tsx`)에도 같은 인라인 SVG 심볼을 표시한다.
 - `/dev`는 개발 환경에서만 열리는 PlaceCard 시각 확인 페이지다(`NODE_ENV === 'production'`에서는 404).
 
 ## sunrei-admin
 
 - 메뉴는 Content(`/sunreis`), Channels / Sources(`/sources`), Places(`/places`), Tags(`/tags`)이며 `/`는 `/sunreis`로 보낸다.
   사이드바는 접으면 아이콘 줄로 남고(`collapsible="icon"`), 상단 바에 "Sunrei Admin › 화면" 경로를 보여 준다.
+- 브라우저 탭에서 공개 앱과 구분하도록 어드민 아이콘(`src/app/icon.svg`, `favicon.ico`, `apple-icon.png`)과 사이드바 헤더(`src/components/app-sidebar.tsx`)는 같은 3단 지도 심볼에 슬레이트-인디고 그라데이션을 쓴다.
 - 어드민은 Tailwind 3.4를 쓴다. `tests/tailwind-v3-syntax.test.mjs`가 Tailwind 4 전용 문법(`w-(--var)`, `size-8!`, `--spacing()` 등) 유입을 `pnpm test`에서 차단한다.
   `aria-invalid:` 변형은 3.4에 없어서 `tailwind.config.ts`의 plugin으로 정의해 두었으므로, 오류 칸은 `aria-invalid`만 붙이면 빨간 테두리가 된다.
 - Source 타입 메타데이터(`SOURCE_TYPE_META`, `isLinkOutSource`)는 `src/lib/source-types.ts` 한 곳에서 관리하며, `tests/schemas.test.mjs`가 OpenAPI `SourceType` enum 및 zod 스키마 계약을 검증한다.
