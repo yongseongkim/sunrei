@@ -54,9 +54,9 @@ export function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center gap-2 px-2 py-2 group-data-[collapsible=icon]:px-0">
           <svg
-            viewBox="0 0 108 108"
+            viewBox="16 22 76 64"
             aria-hidden="true"
-            className="h-8 w-8 shrink-0 rounded-lg border border-border bg-white"
+            className="h-7 w-8 shrink-0"
           >
             <defs>
               <linearGradient id="admin-sidebar-p1" x1="18" y1="24" x2="40" y2="82" gradientUnits="userSpaceOnUse">
