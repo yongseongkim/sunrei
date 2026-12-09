@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packages/sunrei-app/public/icon-192.png" alt="Sunrei" width="72" height="72" />
+</p>
+
 # Sunrei Frontend
 
 Sunrei 웹 화면을 담은 pnpm workspace다.

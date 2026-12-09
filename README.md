@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="sunrei-frontend/packages/sunrei-app/public/icon-192.png" alt="Sunrei" width="88" height="88" />
+</p>
+
 # Sunrei
 
 Sunrei는 영화, 드라마, 애니메이션, YouTube 영상, Instagram 게시물에 나온 장소를 지도에서 찾아보는 '성지순례' 여행 서비스다.
