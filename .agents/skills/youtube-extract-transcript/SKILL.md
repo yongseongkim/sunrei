@@ -34,8 +34,10 @@ actual playback time. Ordinary transcript corrections use text evidence.
 
 For the scheduled collector and the isolated transcript reviewer, use the
 [Sunrei track commands and file formats](references/collector-tracks.md).
-The renewal OCR helper reads the lower 30% of the frame. The shared analyzer’s
-full-frame OCR can also capture a sign above that region.
+The default renewal backend (`video-analysis`) and shared analyzer run
+full-frame Apple Vision OCR; the legacy `extract_onscreen_text.py` helper reads
+only the lower 30% of the frame, so signs above that region require full-frame
+OCR or targeted frame inspection.
 The location runner accepts the shared run's original YouTube `metadata.json`,
 `captions.vtt`, `asr.json`, and `ocr.jsonl`. For a full ingest, prepare the primary
 review transcript from those tracks, carry forward accepted corrections, and

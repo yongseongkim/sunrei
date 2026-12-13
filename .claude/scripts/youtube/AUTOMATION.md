@@ -15,7 +15,7 @@ reaches it. `SUNREI_API_URL` selects the server; it defaults to production
 
 The collector and the interactive Sunrei skills use the vendored `video-analysis`
 skill at `.agents/skills/video-analysis/` (from `yongseongkim/agent-plugins`,
-currently v1.0.2; `.claude/skills` symlinks to `.agents/skills`). No external
+currently v1.1.0; `.claude/skills` symlinks to `.agents/skills`). No external
 plugin installation is required to run the collector or tests.
 
 From the Sunrei repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py`
@@ -39,8 +39,11 @@ errors never abort media download. Each headless extraction window receives the
 vendored `SKILL.md` instructions, Sunrei's candidate schema and place-selection
 rules, and OCR-compacted window events (`compact_ocr_events`) so repeated
 watermarks and static captions do not bloat long-video prompts. The interactive
-reviewer uses the same skill to inspect frames when the evidence leaves a visual
-question open.
+reviewer uses the same skill to inspect frames in two stages (`contact_sheet.py`
+for cut/interval overview sheets and `inspect_frames.py --crop` for
+source-resolution regions matching OCR `boundingBox`), structure standalone
+summaries with `references/profiles.md`, and audit Markdown timestamp links and
+numbered lists with `verify_markdown.py`.
 Existing Sunrei review files take precedence over portable inputs
 (`captions.vtt`, `asr.json`, `ocr.jsonl`). The scheduled collector still uses
 its per-track retries, transcript decisions and stage store. Interactive review

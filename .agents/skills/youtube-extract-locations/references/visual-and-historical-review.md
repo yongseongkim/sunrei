@@ -7,14 +7,20 @@ than running every optional vision method on every video.
 
 ## Review the scene
 
-The YouTube renewal OCR helper samples the lower 30% of the image. The
-Instagram reel helper reads the full frame. Headless extraction receives text
-events and metadata. For an unresolved venue, branch, or action, give the
-image-capable reviewer the original media, source times and question.
-Use the vendored [video-analysis](../../video-analysis/SKILL.md) skill's frame inspection instructions
-to inspect the scene and preserve the actual timestamp, including the offset
-of any excerpt. When a logo or a chain sign recurs, compare the entrance,
-menu, or address with adjacent frames before identifying the premises.
+The default YouTube renewal backend (`video-analysis`) and the Instagram reel
+helper read the full frame, while the legacy YouTube OCR helper crops the lower
+30%. Headless extraction receives text events and metadata. For an unresolved
+venue, branch, or action—including highlighted viewer comments, superchats, and
+lower-third cards carrying shop, product, or price details—give the
+image-capable reviewer the original media, source times, and question.
+Use the vendored [video-analysis](../../video-analysis/SKILL.md) skill's two-stage
+frame inspection workflow: tile candidate cuts or intervals into contact sheets
+with `scripts/contact_sheet.py`, then inspect small signs, menus, or
+lower-third cards at source resolution with `scripts/inspect_frames.py --crop`
+(normalized `0..1` coordinates matching OCR `boundingBox`). Preserve the actual
+timestamp from `sheets.json` or `frames.json`, including the offset of any
+excerpt. When a logo or a chain sign recurs, compare the entrance, menu, or
+address with adjacent frames before identifying the premises.
 
 If image review is available, inspect the actual frames together with timed
 speech and OCR. Record visible details separately from inferred premises or
