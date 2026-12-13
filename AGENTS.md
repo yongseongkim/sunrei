@@ -107,7 +107,7 @@ nearby는 공개 카드 언급, source는 선택된 Source, 미리보기는 해�
 
 ## YouTube 수집
 
-공통 영상 분석은 `yongseongkim/agent-plugins`의 `video-analysis` 스킬을 `.agents/skills/video-analysis/`에 벤더링해 사용한다. 수집기는 이 저장소 안의 `video-analysis` 코드(`mlx-whisper` 전사와 전체 프레임 macOS Vision OCR)로 음성과 화면 텍스트를 수집해 타임라인을 만들고, 장소 후보를 추출하는 에이전트에는 같은 버전의 분석 지침과 Sunrei의 장소 선정 기준을 전달한다. 갱신과 경로 오버라이드 방법은 [수집기 실행 문서](.claude/scripts/youtube/AUTOMATION.md#video-analysis-skill)에 있다.
+공통 영상 분석은 `yongseongkim/agent-plugins`의 `video-analysis` 스킬을 `.agents/skills/video-analysis/`에 벤더링해 사용한다. 수집기는 이 저장소 안의 `video-analysis` 코드(`mlx-whisper` 전사와 전체 프레임 macOS Vision OCR)로 음성과 화면 텍스트를 수집해 타임라인을 만들고, 장소 후보를 추출하는 에이전트에는 같은 버전의 분석 지침과 Sunrei의 장소 선정 기준을 전달한다. 시각 확인이 필요한 장면은 같은 스킬의 콘택트 시트(`contact_sheet.py`)와 원본 해상도 크롭(`inspect_frames.py --crop`)으로 검토한다. 갱신과 경로 오버라이드 방법은 [수집기 실행 문서](.claude/scripts/youtube/AUTOMATION.md#video-analysis-skill)에 있다.
 Sunrei는 같은 영상의 타임라인과 확인한 장면을 재사용하고, 방문 맥락·지점 식별·Google 장소 대조·승인을 담당한다. 영상 ID나 타임라인 지문이 바뀌면 기존 분석이 인용한 근거를 다시 확인한다.
 
 등록한 플레이리스트의 새 영상에서 장소 후보를 추출하고, 어드민 검토를 거쳐 SunreiSpot으로 만든다.

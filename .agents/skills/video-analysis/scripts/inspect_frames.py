@@ -22,11 +22,37 @@ def has_indexed_timestamps(media):
     return result.returncode == 0 and bool(formats.intersection({"mov", "mp4", "matroska", "webm"}))
 
 
-def extract_group(media, times, directory, prefix, seek):
+def parse_crop(value):
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        parts = [value.get(key) for key in ("x", "y", "width", "height")]
+    elif isinstance(value, str):
+        raw = [part.strip() for part in value.split(",")]
+        if len(raw) != 4:
+            raise ValueError("Use --crop x,y,width,height with four normalized 0..1 values")
+        try:
+            parts = [float(part) for part in raw]
+        except ValueError as exc:
+            raise ValueError("Use numeric 0..1 values for --crop x,y,width,height") from exc
+    else:
+        raise ValueError("Use --crop x,y,width,height with four normalized 0..1 values")
+    if len(parts) != 4 or any(not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) for v in parts):
+        raise ValueError("Use finite 0..1 values for --crop x,y,width,height")
+    x, y, width, height = (float(v) for v in parts)
+    if x < 0 or y < 0 or width <= 0 or height <= 0 or x + width > 1 + 1e-9 or y + height > 1 + 1e-9:
+        raise ValueError("Crop box must stay inside normalized 0..1 frame bounds with positive width and height")
+    return {"x": x, "y": y, "width": width, "height": height}
+
+
+def extract_group(media, times, directory, prefix, seek, crop=None):
     # 마지막 요청 시각 이후의 프레임도 통과시켜, 요청 여러 개가 한 장에 겹쳐도 곧바로 디코딩을 마친다.
     crossings = [f"gte(t,{t})*(isnan(prev_pts)+lt(prev_pts*TB,{t}))" for t in times[:-1]]
     crossings.append(f"gte(t,{times[-1]})")
-    filters = "select='" + "+".join(crossings) + "',showinfo"
+    filters = "select='" + "+".join(crossings) + "'"
+    if crop is not None:
+        filters += f",crop=iw*{crop['width']}:ih*{crop['height']}:iw*{crop['x']}:ih*{crop['y']}"
+    filters += ",showinfo"
     command = ["ffmpeg", "-hide_banner", "-nostats", "-nostdin", "-xerror", "-copyts", "-start_at_zero"]
     if seek and times[0] >= 1:
         command.extend(["-ss", str(math.floor(times[0])), "-noaccurate_seek"])
@@ -63,12 +89,13 @@ def extract_group(media, times, directory, prefix, seek):
     return frames
 
 
-def extract(media, times, question, output):
+def extract(media, times, question, output, crop=None):
     media = media.resolve(strict=True)
     if not times or any(not math.isfinite(t) or t < 0 for t in times):
         raise ValueError("Use finite, nonnegative seconds on the original media timeline")
     if not question.strip():
         raise ValueError("Specify the question the frames should answer")
+    crop_box = parse_crop(crop)
     times = sorted(set(times))
     seek = times[-1] >= 1 and has_indexed_timestamps(media)
     # 가까운 요청은 한 번에 읽고, 멀리 떨어진 장면은 그 구간으로 건너뛴다.
@@ -91,10 +118,12 @@ def extract(media, times, question, output):
                 frames.extend({**previous, "requestedSeconds": t} for t in group[:covered])
                 group = group[covered:]
             if group:
-                frames.extend(extract_group(media, group, staging, f"frame-{i + 1:04d}-", seek))
+                frames.extend(extract_group(media, group, staging, f"frame-{i + 1:04d}-", seek, crop=crop_box))
         if all(f["status"] == "outside-video-frames" for f in frames):
             raise ValueError("No video frame at or after the requested times")
         report = {"media": str(media), "question": question, "frames": frames}
+        if crop_box is not None:
+            report["crop"] = crop_box
         (staging / "frames.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
         dest = output / ("inspection-" + Path(temp).name)
         staging.rename(dest)
@@ -107,8 +136,9 @@ if __name__ == "__main__":
     parser.add_argument("--at", required=True, nargs="+", type=float, help="Original media seconds")
     parser.add_argument("--question", required=True)
     parser.add_argument("--out", required=True, type=Path)
+    parser.add_argument("--crop", help="Optional normalized source-resolution crop x,y,width,height (0..1)")
     args = parser.parse_args()
     try:
-        print(extract(args.media, args.at, args.question, args.out))
+        print(extract(args.media, args.at, args.question, args.out, crop=args.crop))
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
