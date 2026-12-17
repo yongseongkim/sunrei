@@ -88,3 +88,7 @@ __pycache__/
 # Local agent/browser scratch artifacts
 .artifacts/
 .playwright-mcp/
+
+# Local agent permission overrides
+.claude/settings.local.json
+.agents/*.local.json
