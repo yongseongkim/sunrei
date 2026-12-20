@@ -54,7 +54,7 @@ class SourceService(
             val totalElements = query.count().toInt()
 
             val rows = query
-                .orderBy(Sources.createdAt to SortOrder.DESC)
+                .orderBy(Sources.createdAt to SortOrder.DESC, Sources.id to SortOrder.DESC)
                 .limit(effectiveSize, offset.toLong())
                 .toList()
 

@@ -363,7 +363,7 @@ class YoutubeService(
         val id = YoutubeVideoTexts.insertAndGetId { stmt ->
             stmt[YoutubeVideoTexts.videoId] = videoId
             stmt[kind] = request.kind.name
-            stmt[language] = request.language
+            stmt[language] = request.language?.take(64)
             stmt[segments] = json.encodeToJsonElement(SEGMENTS, request.segments.orEmpty())
             stmt[fullText] = request.fullText
             stmt[payload] = request.payload?.let(::parseJson)

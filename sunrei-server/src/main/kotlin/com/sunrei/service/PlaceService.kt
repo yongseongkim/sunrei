@@ -50,7 +50,7 @@ class PlaceService(
 
             val totalElements = query.count().toInt()
             val rows = query
-                .orderBy(Places.createdAt to SortOrder.DESC)
+                .orderBy(Places.createdAt to SortOrder.DESC, Places.id to SortOrder.DESC)
                 .limit(effectiveSize, offset.toLong())
                 .toList()
 

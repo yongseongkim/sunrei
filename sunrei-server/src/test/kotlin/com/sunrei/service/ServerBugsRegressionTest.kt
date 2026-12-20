@@ -7,16 +7,20 @@ import com.sunrei.auth.provider.GoogleOAuthProvider
 import com.sunrei.auth.routes.authRoutes
 import com.sunrei.auth.service.AuthConfig
 import com.sunrei.auth.service.AuthService
+import com.sunrei.generated.dto.admin.CreateInstagramPostTextRequest
 import com.sunrei.generated.dto.admin.CreateSourceRequest
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.CreateSunreiSpotInline
 import com.sunrei.generated.dto.admin.CreateYoutubeExtractionRunRequest
+import com.sunrei.generated.dto.admin.CreateYoutubeVideoTextRequest
+import com.sunrei.generated.dto.admin.InstagramTextKind
 import com.sunrei.generated.dto.admin.PlaceInput
 import com.sunrei.generated.dto.admin.SourceType as AdminSourceType
 import com.sunrei.generated.dto.admin.UpdateSunreiRequest
 import com.sunrei.generated.dto.admin.YoutubeExtractedPlaceInput
 import com.sunrei.generated.dto.admin.YoutubeExtractionRunStatus
 import com.sunrei.generated.dto.admin.YoutubeReviewStatus
+import com.sunrei.generated.dto.admin.YoutubeTextKind
 import com.sunrei.plugins.configureAuthentication
 import com.sunrei.plugins.configureStatusPages
 import com.sunrei.routes.admin.handleErrors
@@ -56,6 +60,7 @@ class ServerBugsRegressionTest {
     private val spotService = SunreiSpotService()
     private val searchService = SearchService()
     private val youtubeService = YoutubeService(sunreiService, "test-secret")
+    private val instagramService = InstagramService(sunreiService, "test-secret")
     private val userService = UserService()
 
     companion object {
@@ -376,5 +381,75 @@ class ServerBugsRegressionTest {
         assertEquals(HttpStatusCode.BadRequest, client.get("/bad").status)
         assertEquals(HttpStatusCode.Conflict, client.get("/conflict").status)
         assertEquals(HttpStatusCode.NotFound, client.get("/missing").status)
+    }
+
+    @Test
+    fun `place and source admin list paginate deterministically with ID tie-breaker when createdAt ties`() {
+        transaction {
+            val ts = "2026-12-01T00:00:00Z"
+            listOf("p1", "p2", "p3", "p4", "p5", "p6").forEachIndexed { idx, id ->
+                exec(
+                    """
+                    INSERT INTO place(id, name, address, latitude, longitude, created_at, updated_at)
+                    VALUES ('$id', 'Place $idx', 'Seoul', 37.5, 127.0, '$ts', '$ts')
+                    """.trimIndent()
+                )
+            }
+            listOf("s1", "s2", "s3", "s4", "s5", "s6").forEachIndexed { idx, id ->
+                exec(
+                    """
+                    INSERT INTO source(id, type, name, created_at, updated_at)
+                    VALUES ('$id', 'YOUTUBE', 'Source $idx', '$ts', '$ts')
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val placeIds = mutableListOf<String>()
+        var placeToken: String? = null
+        do {
+            val page = placeService.list(nextToken = placeToken, size = 2)
+            placeIds += page.data.map { it.id }
+            placeToken = page.nextToken
+        } while (placeToken != null)
+        assertEquals(listOf("p6", "p5", "p4", "p3", "p2", "p1"), placeIds)
+
+        val sourceIds = mutableListOf<String>()
+        var sourceToken: String? = null
+        do {
+            val page = sourceService.list(nextToken = sourceToken, size = 2)
+            sourceIds += page.data.map { it.id }
+            sourceToken = page.nextToken
+        } while (sourceToken != null)
+        assertEquals(listOf("s6", "s5", "s4", "s3", "s2", "s1"), sourceIds)
+    }
+
+    @Test
+    fun `youtube and instagram text storage preserves multi-language BCP-47 OCR tags longer than 16 chars`() {
+        transaction {
+            exec("INSERT INTO youtube_video(id, title, channel_id, channel_title, status) VALUES ('vid_ocr_lang', 'OCR Video', 'ch1', 'Chan', 'PROCESSING')")
+            exec("INSERT INTO instagram_account(id, username, name) VALUES ('ig_acc_1', 'demo_ig', 'Demo IG')")
+            exec("INSERT INTO instagram_post(id, account_id, shortcode, permalink, media_type, title, posted_at, status) VALUES ('ig_post_1', 'ig_acc_1', 'sc1', 'https://instagram.com/p/sc1/', 'VIDEO', 'Reel Title', now(), 'PROCESSING')")
+        }
+
+        val bcp47 = "ko-KR,ja-JP,en-US"
+        val ytText = youtubeService.createText(
+            "vid_ocr_lang",
+            CreateYoutubeVideoTextRequest(kind = YoutubeTextKind.OCR, language = bcp47, fullText = "sample")
+        )
+        assertEquals(bcp47, ytText.language)
+
+        val veryLongLang = "ko-KR,ja-JP,en-US,zh-Hans,zh-Hant,fr-FR,de-DE,es-ES,it-IT,pt-BR,vi-VN"
+        val ytCapped = youtubeService.createText(
+            "vid_ocr_lang",
+            CreateYoutubeVideoTextRequest(kind = YoutubeTextKind.OCR, language = veryLongLang, fullText = "long")
+        )
+        assertEquals(veryLongLang.take(64), ytCapped.language)
+
+        val igText = instagramService.createText(
+            "ig_post_1",
+            CreateInstagramPostTextRequest(kind = InstagramTextKind.OCR, language = bcp47, fullText = "sample")
+        )
+        assertEquals(bcp47, igText.language)
     }
 }
