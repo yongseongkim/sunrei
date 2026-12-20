@@ -8,8 +8,12 @@ place of YouTube metadata. Worked failures live in
 ## Resolve a Creator Pin or Query a Named Target
 
 1. Resolve an associated creator map link before falling back to text search.
-   Compare the resolved Google place ID or CID with the result. A shared brand
-   name or distance threshold does not show they are the same listing.
+   Extract both its CID and its coordinates (`!3d/!4d` or `@lat,lng`), and pass
+   a tight `locationBias` around those coordinates during Text Search so a
+   generic or scenic query does not snap to a nearby lookout or route instead
+   of the linked pin. Compare the resolved Google place ID or CID with the
+   result. A shared brand name or distance threshold does not show they are the
+   same listing.
 2. For Text Search, use the evidenced venue/site/feature name plus country,
    city and supported branch/address. Keep native spellings and genuine
    numeric prefixes. Do not search a generic category, a guessed alias, or an
@@ -31,7 +35,7 @@ not comprehensive validation. Absence of a warning proves no match.
 | Check | Acceptable evidence | Hold or reject when |
 | --- | --- | --- |
 | Name and identity | Source/confirmed alias matches the actual business or building | Only a similar sound, substring, category or renamed payload matches |
-| Branch and premises | Evidence points to this branch, entrance/building/floor or site | Another branch, facility, tenant or successor shares a name/address |
+| Branch and premises | Evidence points to this branch, entrance/building/floor or site | Another branch, facility, tenant or successor shares a name/address, or a blurred storefront in a dense multi-tenant alley is inferred only from neighboring street fixtures without an unblurred sign/logo or Street View/user confirmation |
 | Region and coordinates | The pin is within the visit's supported region and actual premises | It lands elsewhere without content evidence for that visit |
 | Creator link | The listing matches its ID/CID and visit clues | Name search switched the supplied pin to a nearby business |
 | Address | Locality, street, number and relevant floor/unit agree after legitimate formatting normalization | A different number, region or branch remains unexplained |
@@ -46,9 +50,12 @@ conflicts can disqualify a result but are not sufficient positive identity.
 
 Use [historical review](visual-and-historical-review.md#reconstruct-the-place-at-the-time-of-filming)
 for dated sources, move/closure checks, and the user's mapping choice. Read
-the relevant owner/branch notices; search absence is not proof of closure.
-Preserve closed filmed places as historical records rather than substituting
-a current nearby business. A production facility, tasting room and restaurant
+the relevant owner/branch notices; search absence is not proof of closure, and
+Google's `CLOSED_TEMPORARILY` status is not permanent closure—verify official
+seasonal or winter hours before marking a place closed. Preserve permanently
+closed filmed places (`CLOSED_PERMANENTLY` confirmed by official notice) as
+historical records with `isClosed: true` rather than substituting a current
+nearby business. A production facility, tasting room and restaurant
 under one brand can be different destinations.
 
 Only after the venue and exact premises are independently verified may an

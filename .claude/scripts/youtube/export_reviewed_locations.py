@@ -3,6 +3,7 @@
 import argparse
 import json
 from _common import workspace
+from common.places import normalize_place_category
 
 
 def _video_playlists(video):
@@ -52,7 +53,7 @@ def export_locations(review):
             })
             continue
         place = row["place"]
-        videos[row["videoId"]]["locations"].append({
+        entry = {
             "candidateId": row["candidateId"],
             "videoId": row["videoId"],
             "name": row["name"],
@@ -70,7 +71,14 @@ def export_locations(review):
                 "extractionRunId": row["serverRunId"],
             },
             "roadviewProposal": row.get("viewpoint"),
-        })
+        }
+        place_category = normalize_place_category(
+            place.get("category") or row.get("placeCategory") or row.get("category"),
+            place.get("types"),
+        )
+        if place_category:
+            entry["category"] = place_category
+        videos[row["videoId"]]["locations"].append(entry)
     exported = {
         "schemaVersion": 1,
         "runId": review["runId"],

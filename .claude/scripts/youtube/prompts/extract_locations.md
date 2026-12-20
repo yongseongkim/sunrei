@@ -61,6 +61,15 @@ park, hotel, or building that the same video deliberately introduces.
   famous landmarks. Search visibility or review count is not an inclusion test.
 - A named street or area can be a destination when the video explores it as a
   subject; an unspecified walking street or neighborhood is not an identity.
+  When the video explores a named market or shopping street and also visits
+  permanent shops inside it, extract each permanent shop separately alongside
+  the street if the street itself is introduced. Do not map a temporary or
+  rotating street stall with no permanent listing onto a nearby temple or
+  unrelated landmark; fold its scene into the parent market or street context.
+- Distinguish video-level brand sponsorship from mid-roll PPL cutaways. Real
+  public destinations visited during a brand-sponsored trip still qualify
+  (noting any special access or filming context), while mid-roll promotional
+  venue cutaways and sponsor company entities are excluded.
 - A filming-location or pilgrimage video includes the places where a scene was
   shot or that a scene depicts.
 - A place listed in the description's chapters or store-information block is
@@ -195,8 +204,13 @@ sentences when evidence is sparse instead of padding with guesses. Cover:
    waiting, reservations, or the best time to visit
 
 Use only details the evidence supports; do not turn uncertain ASR wording into
-a factual claim. Keep each place's context within its own scene; food or
-activities at a later destination do not belong to the earlier venue. Write
+a factual claim. When captions or on-screen text include explicit speaker
+prefixes (such as `Name/` or `Name:`), attribute specific orders, tastes, and
+recommendations to that named person rather than flattening every reaction to a
+generic group label; when a line has no confirmed speaker prefix, keep the
+attribution neutral instead of guessing who spoke. Keep each place's context
+within its own scene; food or activities at a later destination do not belong
+to the earlier venue. Write
 finished public text: summarize in your own sentences
 instead of copying transcript passages, use the corrected name, and leave out
 timestamps such as `(12:30)`, source comparisons, exclusions, and verification

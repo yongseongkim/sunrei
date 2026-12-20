@@ -28,6 +28,8 @@ from common.places import (  # noqa: E402,F401
     DISTRICT,
     FIELDS,
     HEX_FTID,
+    MAPS_3D4D,
+    MAPS_AT_COORDS,
     NON_VENUE_TYPES,
     NOT_DISTRICT_SUFFIXES,
     PARENS,
@@ -41,6 +43,7 @@ from common.places import (  # noqa: E402,F401
     looks_unnamed,
     name_matches,
     norm,
+    normalize_place_category,
     venue_warning,
 )
 
@@ -59,24 +62,44 @@ def extract_maps_cid(url):
     return None
 
 
-def resolve_short_map_url(url, timeout=10):
-    """Follow redirects on a Google Maps share link and return its final URL and CID."""
+def extract_maps_coords(url):
+    """Extract (lat, lng) from a Google Maps URL, preferring exact !3d/!4d pin coords over @lat,lng viewport."""
     if not url:
-        return {"url": None, "cid": None}
+        return None
+    text = urllib.parse.unquote(str(url))
+    for pattern in (MAPS_3D4D, MAPS_AT_COORDS):
+        match = pattern.search(text)
+        if match:
+            lat, lng = float(match.group(1)), float(match.group(2))
+            if -90.0 <= lat <= 90.0 and -180.0 <= lng <= 180.0:
+                return (lat, lng)
+    return None
+
+
+def resolve_short_map_url(url, timeout=10):
+    """Follow redirects on a Google Maps share link and return its final URL, CID, and coordinates."""
+    if not url:
+        return {"url": None, "cid": None, "coords": None}
     direct_cid = extract_maps_cid(url)
+    direct_coords = extract_maps_coords(url)
     if direct_cid:
-        return {"url": url, "cid": direct_cid}
+        return {"url": url, "cid": direct_cid, "coords": direct_coords}
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             final_url = response.geturl()
     except (urllib.error.URLError, TimeoutError, ValueError) as error:
-        return {"url": url, "cid": None, "error": str(error)}
-    return {"url": final_url, "cid": extract_maps_cid(final_url)}
+        return {"url": url, "cid": None, "coords": direct_coords, "error": str(error)}
+    return {
+        "url": final_url,
+        "cid": extract_maps_cid(final_url),
+        "coords": extract_maps_coords(final_url),
+    }
 
 
 def normalize_place(place):
     loc = place.get("location", {})
+    types = list(place.get("types") or [])
     return {
         "displayName": (place.get("displayName") or {}).get("text"),
         "address": place.get("formattedAddress"),
@@ -84,20 +107,29 @@ def normalize_place(place):
         "longitude": loc.get("longitude"),
         "googleMapsId": place.get("id"),
         "googleMapsUri": place.get("googleMapsUri"),
-        "types": list(place.get("types") or []),
+        "types": types,
         "businessStatus": place.get("businessStatus"),
     }
 
 
-def search_candidates(key, text, page_size=5):
-    status, body = http_json(
+def search_candidates(key, text, page_size=5, location_bias=None, bias_radius=500.0):
+    body = {"textQuery": text, "languageCode": "ko", "pageSize": page_size}
+    if location_bias is not None:
+        lat, lng = location_bias
+        body["locationBias"] = {
+            "circle": {
+                "center": {"latitude": float(lat), "longitude": float(lng)},
+                "radius": float(bias_radius),
+            }
+        }
+    status, response = http_json(
         "POST", PLACES,
         headers={"X-Goog-Api-Key": key, "X-Goog-FieldMask": FIELDS},
-        body={"textQuery": text, "languageCode": "ko", "pageSize": page_size},
+        body=body,
     )
     if status != 200:
-        return None, f"HTTP {status}: {str(body)[:200]}"
-    places = (body or {}).get("places") or []
+        return None, f"HTTP {status}: {str(response)[:200]}"
+    places = (response or {}).get("places") or []
     if not places:
         return None, "no result"
     return [normalize_place(p) for p in places[:page_size]], None
@@ -133,8 +165,8 @@ def pick_best_candidate(candidates, name="", aliases=(), area="", category="", e
     return max(enumerate(pool), key=rank)[1]
 
 
-def search(key, text, *, name=None, aliases=(), area="", category="", expected_cid=None, page_size=5):
-    candidates, err = search_candidates(key, text, page_size=page_size)
+def search(key, text, *, name=None, aliases=(), area="", category="", expected_cid=None, location_bias=None, page_size=5):
+    candidates, err = search_candidates(key, text, page_size=page_size, location_bias=location_bias)
     if err:
         return None, err
     chosen = pick_best_candidate(
@@ -147,8 +179,13 @@ def search(key, text, *, name=None, aliases=(), area="", category="", expected_c
 def run_query(key, q, area, map_url=None):
     if looks_like_non_name(q):
         print(f"WARNING: '{q}' looks like hours/phone/address, not a venue name.")
-    expected_cid = resolve_short_map_url(map_url)["cid"] if map_url else None
-    res, err = search(key, f"{q} {area}".strip(), name=q, area=area, expected_cid=expected_cid)
+    resolved = resolve_short_map_url(map_url) if map_url else {}
+    expected_cid = resolved.get("cid")
+    location_bias = resolved.get("coords")
+    res, err = search(
+        key, f"{q} {area}".strip(), name=q, area=area,
+        expected_cid=expected_cid, location_bias=location_bias,
+    )
     if err:
         print(err)
         sys.exit(1)
@@ -188,7 +225,9 @@ def run_workspace(key, ws_id):
                 continue
             loc_area = loc.get("area") or area
             map_url = (loc.get("provenance") or {}).get("creatorMapUrl")
-            expected_cid = resolve_short_map_url(map_url)["cid"] if map_url else None
+            resolved = resolve_short_map_url(map_url) if map_url else {}
+            expected_cid = resolved.get("cid")
+            location_bias = resolved.get("coords")
             res, err = search(
                 key,
                 f"{name} {loc_area}".strip(),
@@ -197,6 +236,7 @@ def run_workspace(key, ws_id):
                 area=loc_area,
                 category=loc.get("category") or "",
                 expected_cid=expected_cid,
+                location_bias=location_bias,
             )
             if err:
                 loc["geocodeWarning"] = f"geocode failed: {err}"
