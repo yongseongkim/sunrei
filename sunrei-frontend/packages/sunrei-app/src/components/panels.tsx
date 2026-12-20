@@ -5,7 +5,12 @@ import { Camera, ChevronLeft, ExternalLink, Loader2, MapPin, Navigation, Play, S
 import { StreetViewWindow } from '@/components/street-view';
 import { Avatar, fittedImageUrl, sourceAvatarUrl } from '@/components/wf';
 import { cn } from '@/lib/utils';
-import { buildMentionMediaList, type MentionMediaItem } from '@/lib/place-detail';
+import {
+  buildMentionMediaList,
+  LINK_LABEL_KEY,
+  type MentionMediaItem,
+  type MentionMediaThumbnail,
+} from '@/lib/place-detail';
 import { navigateBack } from '@/lib/navigation-history';
 import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -479,26 +484,7 @@ function PDMention({
   spots: SunreiSpotDTO[];
 }) {
   const t = useTranslations('detail');
-  const list = buildMentionMediaList(m, spots);
-
-  const listLabel =
-    list.listKind === 'youtube'
-      ? t('relatedVideos', { count: list.items.length })
-      : list.listKind === 'instagram'
-        ? t('relatedPosts', { count: list.items.length })
-        : t('relatedItems', { count: list.items.length });
-
-  const listHint = !list.hasAnyLink
-    ? null
-    : list.hasAnyRoadview
-      ? list.listKind === 'youtube'
-        ? t('openYoutubeWithRoadviewHint')
-        : t('openWithRoadviewHint')
-      : list.listKind === 'youtube'
-        ? t('openOnYoutubeHint')
-        : list.listKind === 'instagram'
-          ? t('openOnInstagramHint')
-          : t('openLinkHint');
+  const { items, header } = buildMentionMediaList(m, spots);
 
   return (
     <div className="border-t border-line py-3">
@@ -528,20 +514,20 @@ function PDMention({
       )}
 
       <div className="mt-2.5">
-        {list.showHeader && (
+        {header && (
           <div className="mb-1.5 flex items-baseline justify-between gap-2">
             <span className="text-[11px] font-extrabold text-ink2">
-              {listLabel}
+              {t(header.labelKey, { count: items.length })}
             </span>
-            {listHint && (
+            {header.hintKey && (
               <span className="text-[10.5px] font-medium text-ink3">
-                {listHint}
+                {t(header.hintKey)}
               </span>
             )}
           </div>
         )}
         <div className="divide-y divide-line overflow-hidden rounded-[11px] border border-line bg-card">
-          {list.items.map((item) => (
+          {items.map((item) => (
             <MentionMediaRow
               key={item.id}
               item={item}
@@ -573,28 +559,22 @@ function MentionMediaRow({
   const selectSpot = useUiStore((state) => state.selectSpot);
   const closeStreetView = useUiStore((state) => state.closeStreetView);
 
-  const spot = item.spot;
-  const hasRoadview = !!spot?.streetView;
-  const roadviewActive = hasRoadview && opened && selected === spot.id;
-
-  const serviceLabel =
-    item.kind === 'youtube'
-      ? t('linkYoutube')
-      : item.kind === 'instagram'
-        ? t('linkInstagram')
-        : item.kind === 'web'
-          ? t('linkWeb')
-          : null;
-  const metaText = [serviceLabel, item.timestampLabel].filter(Boolean).join(' · ');
+  const roadviewSpot = item.roadviewSpot;
+  const roadviewActive = !!roadviewSpot && opened && selected === roadviewSpot.id;
+  const metaText = item.link
+    ? [t(LINK_LABEL_KEY[item.link.kind]), item.link.timestampLabel]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
 
   const mainContent = (
     <>
-      <MediaRowThumb
-        key={item.thumbnailUrl ?? 'none'}
-        url={item.thumbnailUrl}
-        wide={item.isWideThumbnail}
-        showFallback={item.isWideThumbnail || !!item.href}
-      />
+      {item.thumbnail && (
+        <MediaRowThumb
+          key={item.thumbnail.url ?? item.thumbnail.shape}
+          thumbnail={item.thumbnail}
+        />
+      )}
       <div className="min-w-0 flex-1">
         <div className="line-clamp-2 text-[12.5px] font-bold leading-snug text-foreground group-hover:text-accent-ink">
           {item.title}
@@ -602,7 +582,7 @@ function MentionMediaRow({
         {metaText && (
           <div className="mt-0.5 truncate text-[11px] font-medium text-ink2">
             {metaText}
-            {item.href && hasRoadview && (
+            {roadviewSpot && (
               <span aria-hidden="true" className="ml-1 text-accent-ink">
                 ↗
               </span>
@@ -610,7 +590,7 @@ function MentionMediaRow({
           </div>
         )}
       </div>
-      {item.href && !hasRoadview && (
+      {item.link && !roadviewSpot && (
         <span
           aria-hidden="true"
           className="shrink-0 pl-1 text-[13px] font-bold text-accent-ink"
@@ -629,9 +609,9 @@ function MentionMediaRow({
       )}
     >
       <div className="flex items-center gap-2 px-2.5 py-2">
-        {item.href ? (
+        {item.link ? (
           <a
-            href={item.href}
+            href={item.link.href}
             target="_blank"
             rel="noreferrer"
             className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
@@ -643,14 +623,14 @@ function MentionMediaRow({
             {mainContent}
           </div>
         )}
-        {hasRoadview && spot && (
+        {roadviewSpot && (
           <button
             type="button"
             aria-pressed={roadviewActive}
             onClick={() =>
               roadviewActive
                 ? closeStreetView()
-                : selectSpot(spot.place.id, spot.id, true)
+                : selectSpot(roadviewSpot.place.id, roadviewSpot.id, true)
             }
             className={cn(
               'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11.5px] font-extrabold transition-colors',
@@ -665,7 +645,7 @@ function MentionMediaRow({
         )}
       </div>
 
-      {item.galleryImages.length > 1 && (
+      {item.galleryImages.length > 0 && (
         <div className="flex gap-1.5 overflow-hidden px-2.5 pb-2.5">
           {item.galleryImages.map((image, i) => {
             const src = fittedImageUrl(image, 64);
@@ -678,10 +658,10 @@ function MentionMediaRow({
                 className="h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
               />
             );
-            return item.href ? (
+            return item.link ? (
               <a
                 key={i}
-                href={item.href}
+                href={item.link.href}
                 target="_blank"
                 rel="noreferrer"
                 className="shrink-0"
@@ -697,30 +677,20 @@ function MentionMediaRow({
         </div>
       )}
 
-      {isMobile && roadviewActive && spot && (
+      {isMobile && roadviewActive && roadviewSpot && (
         <div className="px-2.5 pb-2.5">
-          <StreetViewWindow spot={spot} sourceName={sourceName} mobile />
+          <StreetViewWindow spot={roadviewSpot} sourceName={sourceName} mobile />
         </div>
       )}
     </div>
   );
 }
 
-function MediaRowThumb({
-  url,
-  wide,
-  showFallback,
-}: {
-  url: string | null;
-  wide: boolean;
-  showFallback: boolean;
-}) {
+function MediaRowThumb({ thumbnail }: { thumbnail: MentionMediaThumbnail }) {
   const [failed, setFailed] = useState(false);
-  const src = failed ? null : url;
+  const src = failed ? null : thumbnail.url;
 
-  if (!src && !showFallback) return null;
-
-  if (wide) {
+  if (thumbnail.shape === 'wide') {
     return (
       <span
         className="relative shrink-0 overflow-hidden rounded-md border border-line bg-bg2"

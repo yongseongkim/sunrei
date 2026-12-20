@@ -8,28 +8,66 @@ export interface YoutubeUrlInfo {
   startSeconds: number | null;
 }
 
+export interface MentionMediaLink {
+  href: string;
+  kind: LinkKind;
+  timestampLabel: string | null;
+}
+
+export interface MentionMediaThumbnail {
+  shape: 'wide' | 'square';
+  url: string | null;
+}
+
 export interface MentionMediaItem {
   id: string;
   title: string;
-  href: string | null;
-  kind: LinkKind | null;
-  thumbnailUrl: string | null;
-  isWideThumbnail: boolean;
-  timestampLabel: string | null;
-  /** 단일 비-YouTube 소개에 사진이 여러 장이면 정사각형 갤러리로 최대 4장까지 이어 보여 준다. */
+  link: MentionMediaLink | null;
+  thumbnail: MentionMediaThumbnail | null;
+  /** 단일 비-YouTube 소개에 사진이 2장 이상이면 정사각형 갤러리(최대 4장)로 표시하며, 첫 사진 중복을 막기 위해 thumbnail은 비운다. */
   galleryImages: MultiSizeImageDTO[];
-  spot: SunreiSpotDTO | null;
+  /** 저장된 로드뷰(`streetView`)가 있는 spot일 때만 값을 가진다. */
+  roadviewSpot: SunreiSpotDTO | null;
 }
 
 export type MentionListKind = 'youtube' | 'instagram' | 'mixed';
 
+export type MentionListLabelKey = 'relatedVideos' | 'relatedPosts' | 'relatedItems';
+
+export type MentionListHintKey =
+  | 'openOnYoutubeHint'
+  | 'openOnInstagramHint'
+  | 'openLinkHint'
+  | 'openYoutubeWithRoadviewHint'
+  | 'openWithRoadviewHint';
+
+export interface MentionListHeader {
+  labelKey: MentionListLabelKey;
+  hintKey: MentionListHintKey | null;
+}
+
 export interface MentionListPresentation {
   items: MentionMediaItem[];
-  showHeader: boolean;
-  listKind: MentionListKind;
-  hasAnyRoadview: boolean;
-  hasAnyLink: boolean;
+  header: MentionListHeader | null;
 }
+
+export const LINK_LABEL_KEY: Record<LinkKind, 'linkYoutube' | 'linkInstagram' | 'linkWeb'> = {
+  youtube: 'linkYoutube',
+  instagram: 'linkInstagram',
+  web: 'linkWeb',
+};
+
+const LIST_LABEL_KEY: Record<MentionListKind, MentionListLabelKey> = {
+  youtube: 'relatedVideos',
+  instagram: 'relatedPosts',
+  mixed: 'relatedItems',
+};
+
+const LIST_HINT_KEY: Record<MentionListKind, { plain: MentionListHintKey; roadview: MentionListHintKey }> = {
+  youtube: { plain: 'openOnYoutubeHint', roadview: 'openYoutubeWithRoadviewHint' },
+  instagram: { plain: 'openOnInstagramHint', roadview: 'openWithRoadviewHint' },
+  mixed: { plain: 'openLinkHint', roadview: 'openWithRoadviewHint' },
+};
 
 const YOUTUBE_VIDEO_HOSTS = new Set([
   'youtube.com',
@@ -127,29 +165,48 @@ function buildItem(
   const href = safeExternalHref(input.sourceLink) ?? safeExternalHref(mention.sunreiLink);
   const kind = href ? linkKind(href) : null;
   const yt = kind === 'youtube' ? parseYoutubeUrl(href) : null;
+  const link: MentionMediaLink | null =
+    href && kind
+      ? {
+          href,
+          kind,
+          timestampLabel: yt ? formatVideoTimestamp(yt.startSeconds) : null,
+        }
+      : null;
+
+  const candidateGallery =
+    singleItem && kind !== 'youtube'
+      ? (input.images.length > 0 ? input.images : mention.images).slice(0, 4)
+      : [];
+  const galleryImages = candidateGallery.length > 1 ? [...candidateGallery] : [];
+
   const spotImageUrl = fittedImageUrl(input.images[0], 56) ?? null;
   const fallbackMentionImageUrl = singleItem
     ? (fittedImageUrl(mention.images[0], 56) ?? null)
     : null;
-  const thumbnailUrl =
-    kind === 'youtube'
-      ? (spotImageUrl ?? yt?.thumbnailUrl ?? fallbackMentionImageUrl)
-      : (spotImageUrl ?? fallbackMentionImageUrl);
-  const galleryImages =
-    singleItem && kind !== 'youtube'
-      ? (input.images.length > 0 ? input.images : mention.images).slice(0, 4)
-      : [];
+
+  let thumbnail: MentionMediaThumbnail | null = null;
+  if (galleryImages.length === 0) {
+    if (kind === 'youtube') {
+      thumbnail = {
+        shape: 'wide',
+        url: spotImageUrl ?? yt?.thumbnailUrl ?? fallbackMentionImageUrl,
+      };
+    } else {
+      const squareUrl = spotImageUrl ?? fallbackMentionImageUrl;
+      if (squareUrl || link) {
+        thumbnail = { shape: 'square', url: squareUrl };
+      }
+    }
+  }
 
   return {
     id: input.id,
     title: input.title.trim() || mention.sunreiTitle,
-    href,
-    kind,
-    thumbnailUrl,
-    isWideThumbnail: kind === 'youtube',
-    timestampLabel: yt ? formatVideoTimestamp(yt.startSeconds) : null,
-    galleryImages: [...galleryImages],
-    spot: input.spot,
+    link,
+    thumbnail,
+    galleryImages,
+    roadviewSpot: input.spot?.streetView ? input.spot : null,
   };
 }
 
@@ -157,7 +214,7 @@ function resolveListKind(
   items: ReadonlyArray<MentionMediaItem>,
   sourceType: PlaceMentionDTO['source']['type'],
 ): MentionListKind {
-  const linkedKinds = items.map((item) => item.kind).filter((k): k is LinkKind => k != null);
+  const linkedKinds = items.map((item) => item.link?.kind).filter((k): k is LinkKind => k != null);
   if (linkedKinds.length > 0) {
     if (linkedKinds.every((k) => k === 'youtube')) return 'youtube';
     if (linkedKinds.every((k) => k === 'instagram')) return 'instagram';
@@ -205,11 +262,22 @@ export function buildMentionMediaList(
           ),
         ];
 
+  if (items.length <= 1) {
+    return { items, header: null };
+  }
+
+  const listKind = resolveListKind(items, mention.source.type);
+  const hasAnyLink = items.some((item) => item.link !== null);
+  const hasAnyRoadview = items.some((item) => item.roadviewSpot !== null);
+  const hintKey = hasAnyLink
+    ? LIST_HINT_KEY[listKind][hasAnyRoadview ? 'roadview' : 'plain']
+    : null;
+
   return {
     items,
-    showHeader: items.length > 1,
-    listKind: resolveListKind(items, mention.source.type),
-    hasAnyRoadview: items.some((item) => !!item.spot?.streetView),
-    hasAnyLink: items.some((item) => !!item.href),
+    header: {
+      labelKey: LIST_LABEL_KEY[listKind],
+      hintKey,
+    },
   };
 }

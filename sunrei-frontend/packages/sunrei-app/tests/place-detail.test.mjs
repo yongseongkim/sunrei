@@ -122,7 +122,7 @@ test('safeExternalHref allows only http and https URLs', () => {
   assert.equal(safeExternalHref(''), null);
 });
 
-test('buildMentionMediaList preserves every YouTube spot link, thumbnail, and timestamp in multi-video places', () => {
+test('buildMentionMediaList preserves every YouTube spot link, thumbnail, timestamp, and Roadview guard', () => {
   const spots = [
     {
       id: 'SS1',
@@ -160,25 +160,54 @@ test('buildMentionMediaList preserves every YouTube spot link, thumbnail, and ti
   ];
 
   const list = buildMentionMediaList(baseMention, spots);
-  assert.equal(list.showHeader, true);
-  assert.equal(list.listKind, 'youtube');
-  assert.equal(list.hasAnyRoadview, true);
-  assert.equal(list.hasAnyLink, true);
+  assert.deepEqual(list.header, {
+    labelKey: 'relatedVideos',
+    hintKey: 'openYoutubeWithRoadviewHint',
+  });
   assert.equal(list.items.length, 3);
 
   assert.deepEqual(
-    list.items.map((item) => [item.id, item.href, item.thumbnailUrl, item.timestampLabel, !!item.spot?.streetView]),
+    list.items.map((item) => [
+      item.id,
+      item.link,
+      item.thumbnail,
+      item.roadviewSpot?.id ?? null,
+      item.galleryImages.length,
+    ]),
     [
-      ['SS1', 'https://www.youtube.com/watch?v=W1Ncg2XQJKE&t=0', 'https://img.youtube.com/vi/W1Ncg2XQJKE/mqdefault.jpg', null, false],
-      ['SS2', 'https://www.youtube.com/watch?v=Z-WNK7oHeOs', 'https://img.youtube.com/vi/Z-WNK7oHeOs/mqdefault.jpg', null, false],
-      ['SS3', 'https://www.youtube.com/watch?v=Zyc8BukvOdQ&t=3', 'https://img.youtube.com/vi/Zyc8BukvOdQ/mqdefault.jpg', '0:03', true],
+      [
+        'SS1',
+        { href: 'https://www.youtube.com/watch?v=W1Ncg2XQJKE&t=0', kind: 'youtube', timestampLabel: null },
+        { shape: 'wide', url: 'https://img.youtube.com/vi/W1Ncg2XQJKE/mqdefault.jpg' },
+        null,
+        0,
+      ],
+      [
+        'SS2',
+        { href: 'https://www.youtube.com/watch?v=Z-WNK7oHeOs', kind: 'youtube', timestampLabel: null },
+        { shape: 'wide', url: 'https://img.youtube.com/vi/Z-WNK7oHeOs/mqdefault.jpg' },
+        null,
+        0,
+      ],
+      [
+        'SS3',
+        { href: 'https://www.youtube.com/watch?v=Zyc8BukvOdQ&t=3', kind: 'youtube', timestampLabel: '0:03' },
+        { shape: 'wide', url: 'https://img.youtube.com/vi/Zyc8BukvOdQ/mqdefault.jpg' },
+        'SS3',
+        0,
+      ],
     ],
   );
-  assert.ok(list.items.every((item) => item.isWideThumbnail));
-  assert.ok(list.items.every((item) => item.galleryImages.length === 0));
+
+  // Without Roadview on any spot, the header hint points straight to YouTube.
+  const withoutRv = buildMentionMediaList(baseMention, spots.slice(0, 2));
+  assert.deepEqual(withoutRv.header, {
+    labelKey: 'relatedVideos',
+    hintKey: 'openOnYoutubeHint',
+  });
 });
 
-test('buildMentionMediaList omits list header for a single spot and keeps Instagram carousel gallery', () => {
+test('buildMentionMediaList omits row thumbnail when single Instagram carousel renders galleryImages', () => {
   const igImages = [1, 2, 3, 4, 5].map((n) => ({
     images: [{ url: `https://cdn.example/ig_${n}.jpg`, width: 400, height: 400 }],
   }));
@@ -191,7 +220,7 @@ test('buildMentionMediaList omits list header for a single spot and keeps Instag
     sourceLink: 'https://www.instagram.com/p/abc123/',
     images: igImages,
   };
-  const igSpot = {
+  const igSpot1 = {
     id: 'SS_IG1',
     sunreiId: 'SR2',
     title: '롯폰기 야키니쿠 추천',
@@ -202,18 +231,67 @@ test('buildMentionMediaList omits list header for a single spot and keeps Instag
     tags: [],
     streetView: null,
   };
+  const igSpot2 = {
+    ...igSpot1,
+    id: 'SS_IG2',
+    title: '런치 덮밥 웨이팅 정리',
+    sourceLink: 'https://www.instagram.com/reel/def456/',
+    images: [igImages[1]],
+  };
 
-  const list = buildMentionMediaList(igMention, [igSpot]);
-  assert.equal(list.showHeader, false);
-  assert.equal(list.listKind, 'instagram');
-  assert.equal(list.hasAnyRoadview, false);
-  assert.equal(list.items.length, 1);
-  assert.equal(list.items[0].isWideThumbnail, false);
-  assert.equal(list.items[0].thumbnailUrl, 'https://cdn.example/ig_1.jpg');
-  assert.equal(list.items[0].galleryImages.length, 4);
+  // Single carousel post: gallery strip carries up to 4 photos, so row thumbnail stays null to avoid duplicating photo #1.
+  const singleCarousel = buildMentionMediaList(igMention, [igSpot1]);
+  assert.equal(singleCarousel.header, null);
+  assert.equal(singleCarousel.items[0].thumbnail, null);
+  assert.equal(singleCarousel.items[0].galleryImages.length, 4);
+  assert.deepEqual(singleCarousel.items[0].link, {
+    href: 'https://www.instagram.com/p/abc123/',
+    kind: 'instagram',
+    timestampLabel: null,
+  });
+
+  // Single-photo Instagram post keeps square row thumbnail and no redundant gallery strip.
+  const singlePhoto = buildMentionMediaList(igMention, [igSpot2]);
+  assert.deepEqual(singlePhoto.items[0].thumbnail, { shape: 'square', url: 'https://cdn.example/ig_2.jpg' });
+  assert.equal(singlePhoto.items[0].galleryImages.length, 0);
+
+  // Multi-post Instagram list shows header and per-post square thumbnails without gallery strips.
+  const multiPost = buildMentionMediaList(igMention, [igSpot1, igSpot2]);
+  assert.deepEqual(multiPost.header, {
+    labelKey: 'relatedPosts',
+    hintKey: 'openOnInstagramHint',
+  });
+  assert.deepEqual(multiPost.items[0].thumbnail, { shape: 'square', url: 'https://cdn.example/ig_1.jpg' });
+  assert.deepEqual(multiPost.items[1].thumbnail, { shape: 'square', url: 'https://cdn.example/ig_2.jpg' });
+  assert.equal(multiPost.items[0].galleryImages.length, 0);
 });
 
-test('buildMentionMediaList handles playlist-only fallback links, missing links, and empty spots', () => {
+test('buildMentionMediaList handles playlist-only fallback cover, linkless spots, and empty spots', () => {
+  // Single YouTube spot without sourceLink falls back to playlist sunreiLink and uses mention playlist cover.
+  const playlistOnlySpot = {
+    id: 'SS_PL',
+    sunreiId: 'SR1',
+    title: '도쿄 탐닉 하이라이트',
+    context: null,
+    sourceLink: null,
+    images: [],
+    place: basePlace,
+    tags: [],
+    streetView: null,
+  };
+  const playlistOnly = buildMentionMediaList(baseMention, [playlistOnlySpot]);
+  assert.equal(playlistOnly.header, null);
+  assert.deepEqual(playlistOnly.items[0].link, {
+    href: baseMention.sunreiLink,
+    kind: 'youtube',
+    timestampLabel: null,
+  });
+  assert.deepEqual(playlistOnly.items[0].thumbnail, {
+    shape: 'wide',
+    url: 'https://cdn.example/playlist_200.jpg',
+  });
+
+  // Unsafe or absent links produce link: null and thumbnail: null (no empty placeholder box).
   const spotNoLink = {
     id: 'SS_NOLINK',
     sunreiId: 'SR3',
@@ -234,13 +312,23 @@ test('buildMentionMediaList handles playlist-only fallback links, missing links,
     sourceLink: null,
     images: [],
   };
-  const noLinkList = buildMentionMediaList(animeMention, [spotNoLink]);
-  assert.equal(noLinkList.items[0].title, '1기');
-  assert.equal(noLinkList.items[0].href, null);
-  assert.equal(noLinkList.hasAnyLink, false);
+  const noLinkMulti = buildMentionMediaList(animeMention, [spotNoLink, { ...spotNoLink, id: 'SS_NOLINK2', title: '2화' }]);
+  assert.deepEqual(noLinkMulti.header, { labelKey: 'relatedItems', hintKey: null });
+  assert.equal(noLinkMulti.items[0].title, '1기');
+  assert.equal(noLinkMulti.items[0].link, null);
+  assert.equal(noLinkMulti.items[0].thumbnail, null);
 
-  const playlistFallback = buildMentionMediaList(baseMention, []);
-  assert.equal(playlistFallback.items.length, 1);
-  assert.equal(playlistFallback.items[0].href, 'https://www.youtube.com/watch?v=W1Ncg2XQJKE&t=0');
-  assert.equal(playlistFallback.items[0].thumbnailUrl, 'https://img.youtube.com/vi/W1Ncg2XQJKE/mqdefault.jpg');
+  // Empty spots array falls back to mention itself and still resolves the YouTube video thumbnail.
+  const emptyFallback = buildMentionMediaList(baseMention, []);
+  assert.equal(emptyFallback.header, null);
+  assert.equal(emptyFallback.items.length, 1);
+  assert.deepEqual(emptyFallback.items[0].link, {
+    href: 'https://www.youtube.com/watch?v=W1Ncg2XQJKE&t=0',
+    kind: 'youtube',
+    timestampLabel: null,
+  });
+  assert.deepEqual(emptyFallback.items[0].thumbnail, {
+    shape: 'wide',
+    url: 'https://img.youtube.com/vi/W1Ncg2XQJKE/mqdefault.jpg',
+  });
 });
