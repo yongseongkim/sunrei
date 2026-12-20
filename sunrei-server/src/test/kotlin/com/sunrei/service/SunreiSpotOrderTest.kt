@@ -16,7 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
 class SunreiSpotOrderTest {
-    private val service = SunreiService(PlaceService("test-secret"), TagService("test-secret"), "test-secret")
+    private val placeService = PlaceService("test-secret")
+    private val service = SunreiService(placeService, TagService("test-secret"), "test-secret")
+    private val spotService = SunreiSpotService()
 
     companion object {
         @BeforeClass
@@ -70,6 +72,41 @@ class SunreiSpotOrderTest {
         )))
         assertEquals(listOf("far", "near"), assertNotNull(service.getById(created.id)).spots.map { it.title })
         assertEquals(listOf("near", "far"), assertNotNull(service.getPublishedWithSpots(created.id, 37.56, 126.98)).spots.map { it.title })
+    }
+
+    @Test
+    fun `place detail spots and representative mention follow saved display order`() {
+        val sharedPlace = PlaceInput("Hirokiya Roppongi", "Tokyo", 35.662f, 139.734f, googleMapsId = "place-hirokiya")
+        val created = service.create(
+            CreateSunreiRequest(
+                sourceId = "order-source",
+                published = true,
+                title = "Tokyo Series",
+                spots = listOf(
+                    CreateSunreiSpotInline("first", "Context first", "https://www.youtube.com/watch?v=aaaaaaaaaaa", place = sharedPlace),
+                    CreateSunreiSpotInline("second", "Context second", "https://www.youtube.com/watch?v=bbbbbbbbbbb", place = sharedPlace),
+                    CreateSunreiSpotInline("third", "Context third", "https://www.youtube.com/watch?v=ccccccccccc", place = sharedPlace)
+                )
+            )
+        )
+        // 다른 Sunrei가 많아지면 플래너가 sunrei_id 인덱스가 아닌 place_id 기준 스캔을 택하므로 ORDER BY가 없으면 힙 순서로 돌아온다.
+        transaction {
+            repeat(30) { idx ->
+                exec("INSERT INTO sunrei(id,source_id,title,published_at) VALUES ('other-sr-$idx','order-source','Other $idx',NOW())")
+            }
+            exec("ANALYZE sunrei; ANALYZE sunrei_spot;")
+            exec("UPDATE sunrei_spot SET sort_order = 0, context = 'Context third updated' WHERE id = '${created.spots[2].id}'")
+            exec("UPDATE sunrei_spot SET sort_order = 2 WHERE id = '${created.spots[0].id}'")
+        }
+
+        val placeId = created.spots[0].place.id
+        val place = assertNotNull(placeService.getById(placeId))
+        val detailSpots = spotService.listPublishedSpotsByPlace(placeId)
+        assertEquals(listOf("third", "second", "first"), detailSpots.map { it.title })
+
+        val mention = spotService.feedByPlaces(listOf(place to null)).single().mentions.single()
+        assertEquals(created.spots[2].id, mention.spotId)
+        assertEquals("Context third updated", mention.context)
     }
 
     @Test

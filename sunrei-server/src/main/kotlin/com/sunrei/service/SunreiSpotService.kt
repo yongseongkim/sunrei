@@ -11,6 +11,7 @@ import com.sunrei.model.Place
 import com.sunrei.model.SunreiSpot
 import com.sunrei.model.Tag
 import kotlinx.datetime.Instant
+import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.innerJoin
 import org.jetbrains.exposed.sql.select
@@ -40,6 +41,7 @@ class SunreiSpotService {
                         (Sunreis.publishedAt.isNotNull()) and
                         (Sources.deletedAt.isNull())
                 }
+                .orderBy(SunreiSpots.sortOrder to SortOrder.ASC, SunreiSpots.id to SortOrder.ASC)
                 .toList()
 
             val spotIds = spotRows.map { it[SunreiSpots.id] }.distinct()
@@ -162,6 +164,7 @@ class SunreiSpotService {
                     (Sunreis.publishedAt.isNotNull()) and
                     (Sources.deletedAt.isNull())
             }
+            .orderBy(SunreiSpots.sortOrder to SortOrder.ASC, SunreiSpots.id to SortOrder.ASC)
             .toList()
 
         val spotIds = rows.map { it[SunreiSpots.id] }.distinct()
