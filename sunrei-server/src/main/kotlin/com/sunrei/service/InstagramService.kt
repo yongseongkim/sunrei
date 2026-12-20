@@ -342,7 +342,7 @@ class InstagramService(
         val id = InstagramPostTexts.insertAndGetId { stmt ->
             stmt[InstagramPostTexts.postId] = postId
             stmt[kind] = request.kind.name
-            stmt[language] = request.language?.take(16)
+            stmt[language] = request.language?.take(64)
             stmt[segments] = json.encodeToJsonElement(SEGMENTS, request.segments.orEmpty())
             stmt[fullText] = request.fullText
             stmt[params] = request.params?.let(::parseJson)

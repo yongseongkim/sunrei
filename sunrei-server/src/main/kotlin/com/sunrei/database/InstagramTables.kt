@@ -57,7 +57,7 @@ object InstagramPosts : Table("instagram_post") {
 object InstagramPostTexts : ULIDTable("instagram_post_text", IdPrefix.INSTAGRAM_TEXT) {
     val postId = varchar("post_id", 32).references(InstagramPosts.id)
     val kind = varchar("kind", 16)
-    val language = varchar("language", 16).nullable()
+    val language = varchar("language", 64).nullable()
     val segments = jsonb<JsonElement>("segments", Json.Default)
     val fullText = text("full_text").nullable()
     val params = jsonb<JsonElement>("params", Json.Default).nullable()

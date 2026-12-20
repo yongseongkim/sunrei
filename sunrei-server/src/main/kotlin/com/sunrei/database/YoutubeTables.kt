@@ -55,7 +55,7 @@ object YoutubePlaylistVideos : Table("youtube_playlist_video") {
 object YoutubeVideoTexts : ULIDTable("youtube_video_text", IdPrefix.YOUTUBE_TEXT) {
     val videoId = varchar("video_id", 32).references(YoutubeVideos.id)
     val kind = varchar("kind", 32)
-    val language = varchar("language", 16).nullable()
+    val language = varchar("language", 64).nullable()
     val segments = jsonb<JsonElement>("segments", Json.Default)
     val fullText = text("full_text").nullable()
     val payload = jsonb<JsonElement>("payload", Json.Default).nullable()
