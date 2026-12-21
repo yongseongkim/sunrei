@@ -34,6 +34,8 @@
       "command(python3 .claude/scripts/youtube/eval_matching.py)",
       "command(python3 .claude/scripts/youtube/preview_review.py)",
       "command(python3 .claude/scripts/youtube/export_reviewed_locations.py)",
+      "command(python3 .claude/scripts/youtube/ingest_workspace.py)",
+      "command(uv run python .claude/scripts/youtube/ingest_workspace.py)",
       "command(python3 .claude/scripts/youtube/youtube_playlists.py list)",
       "command(uv run python .claude/scripts/youtube/youtube_playlists.py list)",
       "command(python3 .claude/scripts/instagram/token_status.py)",
@@ -73,6 +75,8 @@
       "command(uv run python .claude/scripts/youtube/youtube_playlists.py add)",
       "command(python3 .claude/scripts/youtube/youtube_playlists.py update)",
       "command(uv run python .claude/scripts/youtube/youtube_playlists.py update)",
+      "command(python3 .claude/scripts/youtube/ingest_workspace.py sync-closures)",
+      "command(uv run python .claude/scripts/youtube/ingest_workspace.py sync-closures)",
       "command(python3 .claude/scripts/instagram/renew_accounts.py)"
     ],
     "deny": [

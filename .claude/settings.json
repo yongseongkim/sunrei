@@ -55,6 +55,8 @@
       "Bash(python3 .claude/scripts/youtube/eval_matching.py *)",
       "Bash(python3 .claude/scripts/youtube/preview_review.py *)",
       "Bash(python3 .claude/scripts/youtube/export_reviewed_locations.py *)",
+      "Bash(python3 .claude/scripts/youtube/ingest_workspace.py *)",
+      "Bash(uv run python .claude/scripts/youtube/ingest_workspace.py *)",
       "Bash(python3 .claude/scripts/youtube/youtube_playlists.py list)",
       "Bash(python3 .claude/scripts/youtube/youtube_playlists.py list *)",
       "Bash(uv run python .claude/scripts/youtube/youtube_playlists.py list)",
@@ -97,6 +99,8 @@
       "Bash(uv run python .claude/scripts/youtube/youtube_playlists.py add *)",
       "Bash(python3 .claude/scripts/youtube/youtube_playlists.py update *)",
       "Bash(uv run python .claude/scripts/youtube/youtube_playlists.py update *)",
+      "Bash(python3 .claude/scripts/youtube/ingest_workspace.py sync-closures *)",
+      "Bash(uv run python .claude/scripts/youtube/ingest_workspace.py sync-closures *)",
       "Bash(python3 .claude/scripts/instagram/renew_accounts.py*)"
     ],
     "deny": [

@@ -56,6 +56,22 @@ class PermissionsHookTests(unittest.TestCase):
         )
         self.assertEqual(res.get("decision"), "ask")
 
+    def test_ingest_workspace_read_allowed_and_sync_closures_asks(self):
+        res_allow = hook.evaluate_command(
+            "uv run python .claude/scripts/youtube/ingest_workspace.py status PL1",
+            self.allow,
+            self.ask,
+            self.deny,
+        )
+        self.assertEqual(res_allow.get("decision"), "auto_approve")
+        res_ask = hook.evaluate_command(
+            "uv run python .claude/scripts/youtube/ingest_workspace.py sync-closures PL1 --sunreis SR1 --commit",
+            self.allow,
+            self.ask,
+            self.deny,
+        )
+        self.assertEqual(res_ask.get("decision"), "ask")
+
     def test_unknown_command_in_chain_not_auto_approved(self):
         res = hook.evaluate_command("git status && python3 evil.py", self.allow, self.ask, self.deny)
         self.assertEqual(res, {})
