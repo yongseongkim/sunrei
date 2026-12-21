@@ -3,7 +3,6 @@ package com.sunrei.service
 import com.sunrei.TestDatabase
 import com.sunrei.generated.dto.admin.CreateSunreiRequest
 import com.sunrei.generated.dto.admin.CreateSunreiSpotInline
-import com.sunrei.generated.dto.admin.CreateTagRequest
 import com.sunrei.generated.dto.admin.PlaceInput
 import com.sunrei.generated.dto.admin.StreetViewInput
 import com.sunrei.generated.dto.admin.UpdateSunreiSpotStreetViewRequest
@@ -134,8 +133,8 @@ class PlaceYoutubeDeduplicationTest {
     @Test
     fun `1-to-1 overlapping YouTube video deduplicates across URL formats and preserves tags and street view`() {
         val cafe = PlaceInput("싱글오리진", "Tokyo", 35.68f, 139.77f, googleMapsId = "place-single")
-        val tagA = tagService.create(CreateTagRequest("Specialty", "스페셜티"))
-        val tagB = tagService.create(CreateTagRequest("Roastery", "로스터리"))
+        val tagA = tagService.create("Specialty", "스페셜티", null)
+        val tagB = tagService.create("Roastery", "로스터리", null)
 
         val first = sunreiService.create(
             CreateSunreiRequest(
