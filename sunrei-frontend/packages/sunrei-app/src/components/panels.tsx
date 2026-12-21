@@ -1,10 +1,16 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { Camera, ChevronLeft, Loader2, MapPin, Navigation, Play, Search, Star, X } from 'lucide-react';
+import { Camera, ChevronLeft, ExternalLink, Loader2, MapPin, Navigation, Play, Search, Star, X } from 'lucide-react';
 import { StreetViewWindow } from '@/components/street-view';
 import { Avatar, fittedImageUrl, sourceAvatarUrl } from '@/components/wf';
-import { cn, linkKind } from '@/lib/utils';
+import { cn } from '@/lib/utils';
+import {
+  buildMentionMediaList,
+  LINK_LABEL_KEY,
+  type MentionMediaItem,
+  type MentionMediaThumbnail,
+} from '@/lib/place-detail';
 import { navigateBack } from '@/lib/navigation-history';
 import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -477,15 +483,9 @@ function PDMention({
   m: PlaceMentionDTO;
   spots: SunreiSpotDTO[];
 }) {
-  const roadview = useTranslations('streetView');
-  const selected = useUiStore((state) => state.activeSpotId);
-  const opened = useUiStore((state) => state.streetViewOpen);
-  const isMobile = useUiStore((state) => state.isMobile);
-  const selectSpot = useUiStore((state) => state.selectSpot);
   const t = useTranslations('detail');
-  // spot의 링크(YouTube 타임스탬프나 Instagram 게시물)가 있으면 그곳으로, 없으면 Sunrei 링크로 보낸다.
-  const link = m.sourceLink ?? m.sunreiLink;
-  const kind = link ? linkKind(link) : null;
+  const { items, header } = buildMentionMediaList(m, spots);
+
   return (
     <div className="border-t border-line py-3">
       <div className="flex items-center gap-2.5">
@@ -506,103 +506,234 @@ function PDMention({
           </div>
         </div>
       </div>
+
       {m.context && (
-        <p className="mt-2 text-[12.5px] leading-relaxed text-ink2">
+        <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink2">
           {m.context}
         </p>
       )}
-      {spots.map((spot) => (
-        <div
-          key={spot.id}
-          className={cn(
-            'mt-2 rounded-lg border p-2',
-            selected === spot.id
-              ? 'border-primary bg-accent-soft'
-              : 'border-line',
-          )}
-        >
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              aria-pressed={selected === spot.id}
-              onClick={() =>
-                selectSpot(spot.place.id, spot.id, !!spot.streetView)
-              }
-              className="min-h-11 min-w-0 flex-1 text-left text-xs font-bold"
-            >
-              {spot.title || roadview('select')}
-            </button>
-            {spot.streetView && (
-              <button
-                type="button"
-                className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-line2 bg-card px-2 text-xs font-bold"
-                onClick={() => selectSpot(spot.place.id, spot.id, true)}
-              >
-                <Camera size={14} />
-                {roadview('open')}
-              </button>
+
+      <div className="mt-2.5">
+        {header && (
+          <div className="mb-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-extrabold text-ink2">
+              {t(header.labelKey, { count: items.length })}
+            </span>
+            {header.hintKey && (
+              <span className="text-[10.5px] font-medium text-ink3">
+                {t(header.hintKey)}
+              </span>
             )}
           </div>
-          {spot.context && spot.context !== m.context && (
-            <p className="text-xs text-ink2">{spot.context}</p>
-          )}
-          {isMobile && opened && selected === spot.id && spot.streetView && (
-            <StreetViewWindow spot={spot} sourceName={m.source.name} mobile />
-          )}
+        )}
+        <div className="divide-y divide-line overflow-hidden rounded-[11px] border border-line bg-card">
+          {items.map((item) => (
+            <MentionMediaRow
+              key={item.id}
+              item={item}
+              sourceName={m.source.name}
+            />
+          ))}
         </div>
-      ))}
-      <MentionImages images={m.images} link={link} wide={kind === 'youtube'} />
-      {link && (
-        <a
-          href={link}
-          target="_blank"
-          rel="noreferrer"
-          className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-line2 bg-card px-2.5 py-1.5 text-[11.5px] font-bold text-foreground hover:border-ink3"
+      </div>
+    </div>
+  );
+}
+
+/**
+ * 한 시리즈 안에서 이 장소를 다룬 개별 영상·게시물 행이다.
+ * 행 본문은 각 spot의 원문 링크로 바로 이동하고, 로드뷰 버튼은 저장된 시점이 있는 spot에만 붙인다.
+ */
+function MentionMediaRow({
+  item,
+  sourceName,
+}: {
+  item: MentionMediaItem;
+  sourceName: string;
+}) {
+  const t = useTranslations('detail');
+  const roadview = useTranslations('streetView');
+  const selected = useUiStore((state) => state.activeSpotId);
+  const opened = useUiStore((state) => state.streetViewOpen);
+  const isMobile = useUiStore((state) => state.isMobile);
+  const selectSpot = useUiStore((state) => state.selectSpot);
+  const closeStreetView = useUiStore((state) => state.closeStreetView);
+
+  const roadviewSpot = item.roadviewSpot;
+  const roadviewActive = !!roadviewSpot && opened && selected === roadviewSpot.id;
+  const metaText = item.link
+    ? [t(LINK_LABEL_KEY[item.link.kind]), item.link.timestampLabel]
+        .filter(Boolean)
+        .join(' · ')
+    : null;
+
+  const mainContent = (
+    <>
+      {item.thumbnail && (
+        <MediaRowThumb
+          key={item.thumbnail.url ?? item.thumbnail.shape}
+          thumbnail={item.thumbnail}
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="line-clamp-2 text-[12.5px] font-bold leading-snug text-foreground group-hover:text-accent-ink">
+          {item.title}
+        </div>
+        {metaText && (
+          <div className="mt-0.5 truncate text-[11px] font-medium text-ink2">
+            {metaText}
+            {roadviewSpot && (
+              <span aria-hidden="true" className="ml-1 text-accent-ink">
+                ↗
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+      {item.link && !roadviewSpot && (
+        <span
+          aria-hidden="true"
+          className="shrink-0 pl-1 text-[13px] font-bold text-accent-ink"
         >
-          {kind === 'youtube' ? (
-            <>
-              <Play
-                className="h-3 w-3 text-primary"
-                fill="currentColor"
-                strokeWidth={0}
-              />{' '}
-              {t('linkYoutube')}
-            </>
-          ) : kind === 'instagram' ? (
-            t('linkInstagram')
-          ) : (
-            t('linkWeb')
-          )}{' '}
-          <span className="text-ink3">↗</span>
-        </a>
+          ↗
+        </span>
+      )}
+    </>
+  );
+
+  return (
+    <div
+      className={cn(
+        'transition-colors',
+        roadviewActive ? 'bg-accent-soft' : 'bg-card',
+      )}
+    >
+      <div className="flex items-center gap-2 px-2.5 py-2">
+        {item.link ? (
+          <a
+            href={item.link.href}
+            target="_blank"
+            rel="noreferrer"
+            className="group flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left"
+          >
+            {mainContent}
+          </a>
+        ) : (
+          <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5">
+            {mainContent}
+          </div>
+        )}
+        {roadviewSpot && (
+          <button
+            type="button"
+            aria-pressed={roadviewActive}
+            onClick={() =>
+              roadviewActive
+                ? closeStreetView()
+                : selectSpot(roadviewSpot.place.id, roadviewSpot.id, true)
+            }
+            className={cn(
+              'inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[11.5px] font-extrabold transition-colors',
+              roadviewActive
+                ? 'border-primary bg-primary text-primary-foreground'
+                : 'border-line2 bg-card text-foreground hover:border-ink3',
+            )}
+          >
+            <Camera className="h-3.5 w-3.5" />
+            {roadview('open')}
+          </button>
+        )}
+      </div>
+
+      {item.galleryImages.length > 0 && (
+        <div className="flex gap-1.5 overflow-hidden px-2.5 pb-2.5">
+          {item.galleryImages.map((image, i) => {
+            const src = fittedImageUrl(image, 64);
+            if (!src) return null;
+            const img = (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={src}
+                alt=""
+                className="h-16 w-16 shrink-0 rounded-lg border border-line object-cover"
+              />
+            );
+            return item.link ? (
+              <a
+                key={i}
+                href={item.link.href}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0"
+              >
+                {img}
+              </a>
+            ) : (
+              <span key={i} className="shrink-0">
+                {img}
+              </span>
+            );
+          })}
+        </div>
+      )}
+
+      {isMobile && roadviewActive && roadviewSpot && (
+        <div className="px-2.5 pb-2.5">
+          <StreetViewWindow spot={roadviewSpot} sourceName={sourceName} mobile />
+        </div>
       )}
     </div>
   );
 }
 
-/** 언급한 게시물이나 영상의 이미지를 보여 주며, 누르면 그 게시물이나 영상으로 간다. YouTube 썸네일은 16:9로 둔다. */
-function MentionImages({ images, link, wide }: { images: PlaceMentionDTO['images']; link?: string | null; wide: boolean }) {
-  const shown = images.slice(0, wide ? 1 : 4);
-  if (!shown.length) return null;
-  const width = wide ? 128 : 72;
-  return (
-    <div className="mt-2.5 flex gap-1.5 overflow-hidden">
-      {shown.map((image, i) => {
-        const src = fittedImageUrl(image, width);
-        if (!src) return null;
-        // eslint-disable-next-line @next/next/no-img-element
-        const img = <img src={src} alt="" className="h-[72px] shrink-0 rounded-lg border border-line object-cover" style={{ width }} />;
-        return link ? (
-          <a key={i} href={link} target="_blank" rel="noreferrer" className="shrink-0">
-            {img}
-          </a>
+function MediaRowThumb({ thumbnail }: { thumbnail: MentionMediaThumbnail }) {
+  const [failed, setFailed] = useState(false);
+  const src = failed ? null : thumbnail.url;
+
+  if (thumbnail.shape === 'wide') {
+    return (
+      <span
+        className="relative shrink-0 overflow-hidden rounded-md border border-line bg-bg2"
+        style={{ width: 56, height: 34 }}
+      >
+        {src ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt=""
+              onError={() => setFailed(true)}
+              className="h-full w-full object-cover"
+            />
+            <span className="absolute inset-0 grid place-items-center">
+              <span className="grid h-[18px] w-[18px] place-items-center rounded-full bg-black/55">
+                <Play className="h-2 w-2 text-white" fill="currentColor" strokeWidth={0} />
+              </span>
+            </span>
+          </>
         ) : (
-          <span key={i} className="shrink-0">
-            {img}
+          <span className="grid h-full w-full place-items-center text-ink3">
+            <Play className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} />
           </span>
-        );
-      })}
-    </div>
+        )}
+      </span>
+    );
+  }
+
+  return (
+    <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md border border-line bg-bg2 text-ink3">
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <ExternalLink className="h-3.5 w-3.5" />
+      )}
+    </span>
   );
 }
 
