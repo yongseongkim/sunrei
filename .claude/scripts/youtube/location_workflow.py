@@ -230,9 +230,14 @@ def match_identity(identity, api_key, lookup=google_lookup):
         for field in ("nameMatches", "areaMatches", "premisesMatches"))
     if not accepted:
         return {**base, "reason": comparison.get("reason") or "map comparison held"}
-    return {**base, "status": "accepted", "reason": comparison["reason"], "place": {
+    place = {
         "name": name[:128], "address": (provider.get("formattedAddress") or "")[:255],
-        "latitude": coords["latitude"], "longitude": coords["longitude"], "googleMapsId": provider["id"]}}
+        "latitude": coords["latitude"], "longitude": coords["longitude"], "googleMapsId": provider["id"],
+    }
+    inferred_category = geocode.normalize_place_category(types=provider.get("types"))
+    if inferred_category:
+        place["category"] = inferred_category
+    return {**base, "status": "accepted", "reason": comparison["reason"], "place": place}
 
 
 def write_json(path, value):

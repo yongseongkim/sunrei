@@ -17,6 +17,84 @@ FIELDS = (
 BAD_NAME = re.compile(r"\d{1,2}:\d{2}|\d{2,4}[-–]\d{3,4}[-–]\d{4}|^\s*\d+\s|매일|평일|주말|영업시간|휴무")
 CID_QUERY = re.compile(r"[?&]cid=(\d+)")
 HEX_FTID = re.compile(r"!1s0x[0-9a-fA-F]+:0x([0-9a-fA-F]+)")
+MAPS_3D4D = re.compile(r"!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)")
+MAPS_AT_COORDS = re.compile(r"@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)")
+PLACE_CATEGORIES = frozenset({
+    "RESTAURANT",
+    "CAFE",
+    "BAR",
+    "SHOP",
+    "STAY",
+    "SIGHTSEEING",
+    "PARK",
+    "TRANSPORT",
+    "OTHER",
+})
+_HINT_TO_PLACE_CATEGORY = {
+    "restaurant": "RESTAURANT",
+    "cafe": "CAFE",
+    "bakery": "CAFE",
+    "bar": "BAR",
+    "pub": "BAR",
+    "shop": "SHOP",
+    "market": "SHOP",
+    "store": "SHOP",
+    "lodging": "STAY",
+    "hotel": "STAY",
+    "stay": "STAY",
+    "attraction": "SIGHTSEEING",
+    "sightseeing": "SIGHTSEEING",
+    "museum": "SIGHTSEEING",
+    "viewpoint": "SIGHTSEEING",
+    "building": "SIGHTSEEING",
+    "landmark": "SIGHTSEEING",
+    "park": "PARK",
+    "trail": "PARK",
+    "beach": "PARK",
+    "transport": "TRANSPORT",
+    "station": "TRANSPORT",
+}
+_TYPE_TO_PLACE_CATEGORY = (
+    ("STAY", frozenset({
+        "hotel", "resort_hotel", "lodging", "extended_stay_hotel", "motel",
+        "guest_house", "bed_and_breakfast", "hostel", "inn", "ryokan",
+        "campground", "camping_cabin", "cottage",
+    })),
+    ("TRANSPORT", frozenset({
+        "train_station", "subway_station", "transit_station", "bus_station",
+        "airport", "ferry_terminal", "light_rail_station",
+    })),
+    ("PARK", frozenset({
+        "park", "national_park", "state_park", "botanical_garden", "garden",
+        "beach", "hiking_area", "wildlife_park", "dog_park",
+    })),
+    ("CAFE", frozenset({
+        "cafe", "coffee_shop", "tea_house", "cat_cafe", "dog_cafe",
+        "internet_cafe", "bakery",
+    })),
+    ("BAR", frozenset({
+        "bar", "wine_bar", "pub", "cocktail_bar", "brewery", "distillery",
+        "night_club", "karaoke",
+    })),
+    ("RESTAURANT", frozenset({
+        "restaurant", "steak_house", "diner", "bistro", "food_court",
+        "sandwich_shop", "ice_cream_shop", "meal_delivery", "meal_takeaway",
+    })),
+    ("SIGHTSEEING", frozenset({
+        "tourist_attraction", "museum", "art_gallery", "castle",
+        "historical_landmark", "landmark", "cultural_landmark", "monument",
+        "shrine", "hindu_temple", "buddhist_temple", "place_of_worship",
+        "church", "observation_deck", "scenic_spot", "amusement_park",
+        "aquarium", "zoo", "theater", "performing_arts_theater",
+        "concert_hall", "stadium", "library",
+    })),
+    ("SHOP", frozenset({
+        "store", "shopping_mall", "market", "supermarket", "grocery_store",
+        "convenience_store", "department_store", "gift_shop", "dessert_shop",
+        "confectionery", "butcher_shop", "florist", "pharmacy", "wholesaler",
+        "thrift_store",
+    })),
+)
 NON_VENUE_TYPES = frozenset({
     "bus_stop",
     "transit_stop",
@@ -117,4 +195,42 @@ def venue_warning(name, display, area="", address="", aliases=()):
     missing = branch_mismatch(area, address)
     if missing:
         return f"address '{address}' is not in {', '.join(missing)} from the area '{area}'; verify"
+    return None
+
+
+def _match_google_type(google_type):
+    if not google_type:
+        return None
+    if google_type.endswith("_restaurant"):
+        return "RESTAURANT"
+    for category, members in _TYPE_TO_PLACE_CATEGORY:
+        if google_type in members:
+            return category
+    if google_type.endswith("_store"):
+        return "SHOP"
+    return None
+
+
+def normalize_place_category(category=None, types=()):
+    """Resolve an explicit PlaceCategory, Google Places types, or coarse extractor category into a Sunrei PlaceCategory."""
+    raw = str(category or "").strip()
+    if raw:
+        upper = raw.upper()
+        if upper in PLACE_CATEGORIES:
+            return upper
+    type_list = [str(t).strip().lower() for t in (types or ()) if t]
+    if type_list:
+        primary = _match_google_type(type_list[0])
+        if primary:
+            return primary
+        type_set = set(type_list)
+        for cat, members in _TYPE_TO_PLACE_CATEGORY:
+            if type_set & members:
+                return cat
+            if cat == "RESTAURANT" and any(t.endswith("_restaurant") for t in type_set):
+                return "RESTAURANT"
+            if cat == "SHOP" and any(t.endswith("_store") for t in type_set):
+                return "SHOP"
+    if raw:
+        return _HINT_TO_PLACE_CATEGORY.get(raw.lower())
     return None

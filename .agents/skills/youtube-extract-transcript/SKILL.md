@@ -28,6 +28,10 @@ Use [video-analysis](../video-analysis/SKILL.md) to select and interpret evidenc
 From the repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py` prints its active directory.
 A scene question can start with chapters and captions; a full Sunrei ingest
 attempts captions, Whisper, and OCR for each selected video and records gaps.
+Translated or non-source-language YouTube captions (for example, English
+captions on a Korean video) often drop or paraphrase local proper nouns, so
+always pair them with source-language Whisper and OCR rather than treating them
+as authoritative.
 Use existing tracks for the same video and edit. When a scene remains ambiguous,
 inspect the original frames with the shared skill and record the observation and
 actual playback time. Ordinary transcript corrections use text evidence.

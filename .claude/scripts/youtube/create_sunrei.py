@@ -23,6 +23,7 @@ import urllib.parse
 
 from _common import admin_api, admin_token, server_url, workspace
 from collection_api import CollectionApi
+from common.places import normalize_place_category
 from playlist_covers import thumbnail_images, upload_playlist_cover
 
 
@@ -71,18 +72,25 @@ def build_spots(locs, tag_ids):
             if loc.get("latitude") is None or loc.get("longitude") is None or not loc.get("googleMapsId"):
                 skipped += 1
                 continue
+            place = {
+                "name": (loc.get("name") or "")[:200],
+                "address": (loc.get("address") or "")[:300],
+                "latitude": loc["latitude"], "longitude": loc["longitude"],
+                "googleMapsId": loc["googleMapsId"],
+            }
+            place_category = normalize_place_category(
+                loc.get("placeCategory") or loc.get("category"),
+                loc.get("types"),
+            )
+            if place_category:
+                place["category"] = place_category
             spots.append({
                 "title": vtitle,
                 "context": (loc.get("description") or "")[:2000],
                 "images": [],
                 "sourceLink": loc.get("videoUrlWithTimestamp") or f"https://www.youtube.com/watch?v={v.get('videoId')}",
                 "tagIds": tag_ids,
-                "place": {
-                    "name": (loc.get("name") or "")[:200],
-                    "address": (loc.get("address") or "")[:300],
-                    "latitude": loc["latitude"], "longitude": loc["longitude"],
-                    "googleMapsId": loc["googleMapsId"],
-                },
+                "place": place,
             })
     return spots, skipped
 
