@@ -3,6 +3,30 @@
 Scripts below live under `.claude/scripts/youtube/`. Cached output does not
 bypass a phase's exit condition. See `AUTOMATION.md` for automatic renewal.
 
+## Workspace Batch CLI
+
+For interactive single-video or multi-playlist ingests, use the single entry
+point `ingest_workspace.py` instead of writing ad-hoc scripts:
+
+```bash
+uv run python .claude/scripts/youtube/ingest_workspace.py find-playlists <VIDEO_ID_OR_URL...>
+uv run python .claude/scripts/youtube/ingest_workspace.py check-db [--channel UC...] [--query NAME] [--local]
+uv run python .claude/scripts/youtube/ingest_workspace.py fetch-metadata <WORKSPACE_ID...>
+uv run python .claude/scripts/youtube/ingest_workspace.py collect-tracks <WORKSPACE_ID...> [--manual-captions-only]
+uv run python .claude/scripts/youtube/ingest_workspace.py build-evidence <WORKSPACE_ID...>
+uv run python .claude/scripts/youtube/ingest_workspace.py stamp-ids <WORKSPACE_ID...>
+uv run python .claude/scripts/youtube/ingest_workspace.py match-places <WORKSPACE_ID...>
+uv run python .claude/scripts/youtube/ingest_workspace.py export-locations <WORKSPACE_ID...> [--strict]
+uv run python .claude/scripts/youtube/ingest_workspace.py sync-closures <WORKSPACE_ID...> --sunreis <ID,...> [--commit]
+uv run python .claude/scripts/youtube/ingest_workspace.py status <WORKSPACE_ID...> [--list-missing]
+```
+
+Passing multiple playlist workspaces deduplicates overlapping videos via
+symlinks while preserving every video's full `playlists[]` membership.
+Reusable `run_workflow` stage scripts live under
+`.claude/scripts/youtube/workflows/` (`phase3_candidates.py`,
+`phase4_identities.py`, `phase6_review.py`).
+
 ## Evidence and Text Candidates — Phases 2–3
 
 Prepare one run per video with metadata, available timed sources and the

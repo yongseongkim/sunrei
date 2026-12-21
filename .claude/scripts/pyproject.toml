@@ -6,6 +6,10 @@ line-length = 140
 select = ["E", "F", "B", "SIM115"]
 ignore = ["E501", "E402"]
 
+[tool.ruff.lint.per-file-ignores]
+# run_workflow scripts execute in an async top-level context where top-level await is valid.
+"**/youtube/workflows/*.py" = ["F704"]
+
 [tool.pytest.ini_options]
 testpaths = [
   "common/tests",

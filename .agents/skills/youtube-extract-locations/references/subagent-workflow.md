@@ -31,6 +31,27 @@ conclusions. The coordinator checks results before starting dependent work.
 Independent videos may run concurrently in separate directories; dependent
 stages for the same candidate may not. Shared schemas/configuration are read-only.
 
+## Model Tier and Concurrency Defaults (Gemini Only)
+
+When running interactive `run_workflow` or `invoke_subagent` delegation on
+Gemini models, pin stage tiers instead of inheriting a high-effort (`XHigh`)
+coordinator session across every worker. Other providers such as Codex or
+Claude renewal keep their own configuration.
+
+| Stage | Script | Default tier | Default concurrency | Rationale |
+| --- | --- | --- | --- | --- |
+| Phase 3 | `phase3_candidates.py` | `flash` | `5` | Bounded to reading `timeline_compact.txt` and structuring observed quotes into JSON without web search; extra reasoning effort (`XHigh`) raises latency and quota burn without improving recall. |
+| Phase 4 | `phase4_identities.py` | `pro` | `5` | Multi-hop web research must disambiguate same-name branches, address typos, relocations, and permanent vs temporary closures; stronger reasoning prevents false-ready identities. |
+| Phase 6 | `phase6_review.py` | `pro` | `5` | Final independent defense against omitted stops, wrong-branch/successor pins, and Korean style violations across full timelines and raw Places candidates. |
+
+**Why `concurrency=5`:** Fanning out 20+ inherited `XHigh` workers across
+multiple parallel batches hit HTTP 429 individual quota limits during an
+89-video ingest (2026-12-20), whereas capping each batch at 5 workers on
+stage-appropriate tiers completed the remaining batches without quota errors or
+accuracy loss. The reusable scripts under `.claude/scripts/youtube/workflows/`
+enforce these defaults and accept explicit `model` and `concurrency` overrides
+in `Args`.
+
 ## Artifacts and IDs
 
 Use a review directory per content ID, for example under
