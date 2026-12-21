@@ -74,6 +74,8 @@ Place ID·좌표·Google place ID 또는 Spot의 sourceLink가 달라지면 공�
 같은 장소인지는 Google place ID인 `google_maps_id`로 판정한다.
 Public 지도에서는 Place 하나가 마커 하나와 카드 하나로 표시되며, 같은 Place의 여러 Source/SunreiSpot 언급은 카드 안에 집계된다.
 카드에는 Sunrei마다 한 줄씩 보이므로, 같은 채널이라도 영상이 다르면 따로 보인다.
+같은 Source의 여러 Sunrei(플레이리스트)에 동일한 YouTube 영상이 중복 포함된 경우, 공개 장소 조회(`/api/map`, `/api/places/{id}`, `/api/search`)는 영상 ID 기준으로 한 번만 집계하고 해당 장소를 더 많은 고유 영상으로 다룬 대표 Sunrei에 흡수한다.
+개별 플레이리스트 미리보기(`GET /api/sunreis/{id}`)는 각 플레이리스트에 속한 spot을 그대로 유지한다.
 `PATCH /admin/places/{id}`는 보낸 필드만 바꾸며, 이름, 주소, 좌표, `google_maps_id`, 폐업 여부, 메모를 고칠 수 있다.
 다른 Place가 이미 가진 `google_maps_id`로 바꾸면 409다.
 폐업은 Place 단위로 `is_closed`에 기록하며, 어드민 Places 화면에서도 바꿀 수 있다.

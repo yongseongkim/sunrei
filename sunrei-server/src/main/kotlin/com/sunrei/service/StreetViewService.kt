@@ -81,10 +81,12 @@ class StreetViewService {
             if (saved.sourceLink != current.sourceLink) add(StreetViewStaleReason.SOURCE_LINK_CHANGED)
         }
 
-        fun publicView(row: ResultRow): StreetViewSettings? {
-            if (row[Places.deletedAt] != null || row[SunreiSpots.deletedAt] != null) return null
+        fun publicView(row: ResultRow): StreetViewSettings? = publicView(row, row.toPlace())
+
+        fun publicView(row: ResultRow, place: Place): StreetViewSettings? {
+            if (place.deletedAt != null || row[SunreiSpots.deletedAt] != null) return null
             val saved = row[SunreiSpots.streetView] ?: return null
-            return saved.settings.takeIf { staleReasons(saved.binding, binding(row, row.toPlace())).isEmpty() }
+            return saved.settings.takeIf { staleReasons(saved.binding, binding(row, place)).isEmpty() }
         }
     }
 }

@@ -14,6 +14,7 @@ import com.sunrei.generated.dto.app.SunreiSummaryDTO
 import com.sunrei.model.Place
 import com.sunrei.model.SourceType
 import com.sunrei.routes.app.converter.toDtoType
+import com.sunrei.utils.YoutubeUrl
 import org.jetbrains.exposed.sql.SortOrder
 import org.jetbrains.exposed.sql.alias
 import org.jetbrains.exposed.sql.and
@@ -148,14 +149,19 @@ class SearchService {
     private fun countSpotsByPlace(placeIds: List<String>): Map<String, Int> {
         if (placeIds.isEmpty()) return emptyMap()
         return (SunreiSpots innerJoin Sunreis innerJoin Sources)
-            .slice(SunreiSpots.placeId, SunreiSpots.id.count())
+            .slice(SunreiSpots.placeId, Sunreis.sourceId, SunreiSpots.id, SunreiSpots.sourceLink)
             .select {
                 (SunreiSpots.placeId inList placeIds) and (SunreiSpots.deletedAt.isNull()) and
                     (Sunreis.deletedAt.isNull()) and (Sunreis.publishedAt.isNotNull()) and
                     (Sources.deletedAt.isNull())
             }
-            .groupBy(SunreiSpots.placeId)
-            .associate { it[SunreiSpots.placeId] to it[SunreiSpots.id.count()].toInt() }
+            .map { row ->
+                val spotId = row[SunreiSpots.id]
+                val mediaKey = YoutubeUrl.extractVideoId(row[SunreiSpots.sourceLink]) ?: spotId
+                row[SunreiSpots.placeId] to (row[Sunreis.sourceId] to mediaKey)
+            }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { it.value.distinct().size }
     }
 
     private fun countSpotsBySunrei(sunreiIds: List<String>): Map<String, Int> {
@@ -202,11 +208,8 @@ private fun com.sunrei.model.MultiSizeImage.toAppImageDTO() =
         images.map { ImageDTO(url = it.url, width = it.width, height = it.height) }
     )
 
-// watch, youtu.be, embed, shorts 형식의 URL에서 영상 id를 뽑는다.
-private val YOUTUBE_ID = Regex("""(?:v=|youtu\.be/|/embed/|/shorts/)([A-Za-z0-9_-]{11})""")
-
 private fun youtubeThumbnail(link: String?): MultiSizeImageDTO? {
-    val id = link?.let { YOUTUBE_ID.find(it)?.groupValues?.get(1) } ?: return null
+    val id = YoutubeUrl.extractVideoId(link) ?: return null
     return MultiSizeImageDTO(
         listOf(ImageDTO(url = "https://i.ytimg.com/vi/$id/hqdefault.jpg", width = 480, height = 360))
     )

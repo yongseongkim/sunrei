@@ -332,3 +332,59 @@ test('buildMentionMediaList handles playlist-only fallback cover, linkless spots
     url: 'https://img.youtube.com/vi/W1Ncg2XQJKE/mqdefault.jpg',
   });
 });
+
+test('buildMentionMediaList deduplicates spots sharing the same YouTube video ID while preserving Roadview and non-YouTube spots', () => {
+  const dupSpot1 = {
+    id: 'SS_DUP_1',
+    sunreiId: 'SR1',
+    title: '일본 가면 반드시 가봐야 할 카페들 총정리했습니다.',
+    context: '2024 SCAJ 설명',
+    sourceLink: 'https://www.youtube.com/watch?v=xKlYTIp33qc&t=489',
+    images: [],
+    place: basePlace,
+    tags: [],
+    streetView: null,
+  };
+  const dupSpot2 = {
+    ...dupSpot1,
+    id: 'SS_DUP_2',
+    sourceLink: 'https://youtu.be/xKlYTIp33qc?t=500',
+    streetView: { panoramaId: 'pano-dup', heading: 90, pitch: 0, zoom: 1, reviewedAt: '2026-12-01T00:00:00Z' },
+  };
+  const otherVideo = {
+    ...dupSpot1,
+    id: 'SS_OTHER',
+    title: '일본 커피여행 2부',
+    sourceLink: 'https://www.youtube.com/watch?v=XXQ_aMRvupM&t=14',
+  };
+
+  // Two spots pointing to the same video collapse to one item, hide the multi-video header, and retain Roadview.
+  const singleCollapsed = buildMentionMediaList(baseMention, [dupSpot1, dupSpot2]);
+  assert.equal(singleCollapsed.header, null);
+  assert.equal(singleCollapsed.items.length, 1);
+  assert.equal(singleCollapsed.items[0].id, 'SS_DUP_1');
+  assert.equal(singleCollapsed.items[0].roadviewSpot?.id, 'SS_DUP_2');
+
+  // Same video plus another distinct video keeps 2 items with Roadview hint intact.
+  const multiDeduped = buildMentionMediaList(baseMention, [dupSpot1, dupSpot2, otherVideo]);
+  assert.deepEqual(multiDeduped.header, {
+    labelKey: 'relatedVideos',
+    hintKey: 'openYoutubeWithRoadviewHint',
+  });
+  assert.deepEqual(
+    multiDeduped.items.map((item) => item.id),
+    ['SS_DUP_1', 'SS_OTHER'],
+  );
+  assert.equal(multiDeduped.items[0].roadviewSpot?.id, 'SS_DUP_2');
+  assert.equal(multiDeduped.items[1].roadviewSpot, null);
+
+  // Two linkless spots falling back to a single-video sunreiLink are NOT deduplicated.
+  const singleVideoMention = {
+    ...baseMention,
+    sunreiLink: 'https://www.youtube.com/watch?v=xKlYTIp33qc',
+  };
+  const linklessA = { ...dupSpot1, id: 'SS_NL1', title: '장면 1', sourceLink: null };
+  const linklessB = { ...dupSpot1, id: 'SS_NL2', title: '장면 2', sourceLink: null };
+  const keptLinkless = buildMentionMediaList(singleVideoMention, [linklessA, linklessB]);
+  assert.equal(keptLinkless.items.length, 2);
+});
