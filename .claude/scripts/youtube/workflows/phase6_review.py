@@ -13,6 +13,17 @@ import asyncio
 import hashlib
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    # Pre-injected by run_workflow runtime; declared for static analysis only.
+    WORKSPACES: tuple[str, ...] = ()
+    args: dict[str, Any] = {}
+
+    def agent(*a: Any, **kw: Any) -> Any: ...
+    def parallel(*a: Any, **kw: Any) -> Any: ...
+    def phase(*a: Any, **kw: Any) -> Any: ...
+    def log(*a: Any, **kw: Any) -> Any: ...
 
 ROOT = Path(WORKSPACES[0]) if WORKSPACES else Path.cwd()
 WS_ROOT = ROOT / ".claude" / "workspace" / "youtube"
