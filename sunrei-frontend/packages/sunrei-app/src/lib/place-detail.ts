@@ -157,7 +157,7 @@ function buildItem(
     title: string;
     sourceLink?: string | null;
     images: ReadonlyArray<MultiSizeImageDTO>;
-    spot: SunreiSpotDTO | null;
+    roadviewSpot: SunreiSpotDTO | null;
   },
   mention: PlaceMentionDTO,
   singleItem: boolean,
@@ -206,7 +206,7 @@ function buildItem(
     link,
     thumbnail,
     galleryImages,
-    roadviewSpot: input.spot?.streetView ? input.spot : null,
+    roadviewSpot: input.roadviewSpot,
   };
 }
 
@@ -226,26 +226,55 @@ function resolveListKind(
 }
 
 /**
+ * 같은 YouTube 영상 ID를 가리키는 spot이 중복되면 첫 항목만 남기고,
+ * 중복된 spot에만 저장된 로드뷰(`streetView`)가 있으면 대표 항목에 연결한다.
+ */
+function deduplicateMentionSpots(
+  spots: ReadonlyArray<SunreiSpotDTO>,
+): Array<{ spot: SunreiSpotDTO; roadviewSpot: SunreiSpotDTO | null }> {
+  const entries: Array<{ spot: SunreiSpotDTO; roadviewSpot: SunreiSpotDTO | null }> = [];
+  const indexByVideoId = new Map<string, number>();
+
+  for (const spot of spots) {
+    const videoId = parseYoutubeUrl(spot.sourceLink)?.videoId ?? null;
+    if (videoId == null) {
+      entries.push({ spot, roadviewSpot: spot.streetView ? spot : null });
+      continue;
+    }
+    const existingIndex = indexByVideoId.get(videoId);
+    if (existingIndex === undefined) {
+      indexByVideoId.set(videoId, entries.length);
+      entries.push({ spot, roadviewSpot: spot.streetView ? spot : null });
+    } else if (entries[existingIndex].roadviewSpot == null && spot.streetView) {
+      entries[existingIndex].roadviewSpot = spot;
+    }
+  }
+
+  return entries;
+}
+
+/**
  * 장소 상세에서 한 시리즈(Sunrei)가 이 장소를 다룬 모든 영상·게시물 항목을 정리한다.
- * spot별 개별 sourceLink를 유지하고, 로드뷰 저장 여부를 각 항목에 그대로 남긴다.
+ * spot별 개별 sourceLink를 유지하되 동일한 YouTube 영상 ID는 한 번만 표시하고, 로드뷰 저장 여부를 각 항목에 남긴다.
  */
 export function buildMentionMediaList(
   mention: PlaceMentionDTO,
   spots: ReadonlyArray<SunreiSpotDTO>,
 ): MentionListPresentation {
+  const deduped = deduplicateMentionSpots(spots);
   const items: MentionMediaItem[] =
-    spots.length > 0
-      ? spots.map((spot) =>
+    deduped.length > 0
+      ? deduped.map(({ spot, roadviewSpot }) =>
           buildItem(
             {
               id: spot.id,
               title: spot.title,
               sourceLink: spot.sourceLink,
               images: spot.images ?? [],
-              spot,
+              roadviewSpot,
             },
             mention,
-            spots.length === 1,
+            deduped.length === 1,
           ),
         )
       : [
@@ -255,7 +284,7 @@ export function buildMentionMediaList(
               title: mention.sunreiTitle,
               sourceLink: mention.sourceLink,
               images: [],
-              spot: null,
+              roadviewSpot: null,
             },
             mention,
             true,
