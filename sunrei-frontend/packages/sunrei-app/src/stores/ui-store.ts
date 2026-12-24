@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import type { LayoutMode } from '@/domain/layout';
 import type { Snap, UiOverlay, VideoPreview } from '@/domain/map';
 
 export type StreetViewCamera = {
@@ -28,10 +29,16 @@ interface UiState {
   closeStreetView: () => void;
   unavailableStreetView: () => void;
 
+  layoutMode: LayoutMode;
+  setLayoutMode: (mode: LayoutMode) => void;
   isMobile: boolean;
   setIsMobile: (m: boolean) => void;
   mobileSnap: Snap;
   setMobileSnap: (snap: Snap) => void;
+  topBarCollapsed: boolean;
+  setTopBarCollapsed: (collapsed: boolean) => void;
+  foldPanelOpen: boolean;
+  setFoldPanelOpen: (open: boolean) => void;
 
   activePlaceId: string | null;
   setActivePlace: (id: string | null) => void;
@@ -60,10 +67,16 @@ interface UiState {
 }
 
 export const useUiStore = create<UiState>((set) => ({
+  layoutMode: 'desktop',
+  setLayoutMode: (layoutMode) => set({ layoutMode, isMobile: layoutMode === 'mobile' }),
   isMobile: false,
-  setIsMobile: (m) => set({ isMobile: m }),
-  mobileSnap: 'half',
+  setIsMobile: (m) => set((s) => ({ isMobile: m, layoutMode: m ? 'mobile' : s.layoutMode === 'mobile' ? 'desktop' : s.layoutMode })),
+  mobileSnap: 'peek',
   setMobileSnap: (mobileSnap) => set({ mobileSnap }),
+  topBarCollapsed: false,
+  setTopBarCollapsed: (topBarCollapsed) => set({ topBarCollapsed }),
+  foldPanelOpen: true,
+  setFoldPanelOpen: (foldPanelOpen) => set({ foldPanelOpen }),
 
   ...closedView,
   selectSpot: (placeId, spotId, open) =>
@@ -74,6 +87,8 @@ export const useUiStore = create<UiState>((set) => ({
       streetViewOpen: open,
       streetViewCamera:
         state.activeSpotId === spotId ? state.streetViewCamera : null,
+      mobileSnap: state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
+      foldPanelOpen: true,
     })),
   closeStreetView: () =>
     set({ streetViewOpen: false, streetViewExpanded: false }),
@@ -84,7 +99,13 @@ export const useUiStore = create<UiState>((set) => ({
       streetViewNotice: true,
     }),
   activePlaceId: null,
-  setActivePlace: (id) => set({ ...closedView, activePlaceId: id }),
+  setActivePlace: (id) =>
+    set((state) => ({
+      ...closedView,
+      activePlaceId: id,
+      mobileSnap: id && state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
+      foldPanelOpen: id ? true : state.foldPanelOpen,
+    })),
 
   searchOpen: false,
   setSearchOpen: (v) => set({ searchOpen: v }),
@@ -104,11 +125,13 @@ export const useUiStore = create<UiState>((set) => ({
   videoPreview: null,
   enterVideoPreview: (sunreiId, fromSearch = false) =>
     // 장소 상세가 미리보기보다 우선하므로 열려 있던 장소를 닫아야 미리보기가 보인다.
-    set({
+    set((state) => ({
       ...closedView,
       videoPreview: { sunreiId, fromSearch },
       activePlaceId: null,
-    }),
+      mobileSnap: state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
+      foldPanelOpen: true,
+    })),
   exitVideoPreview: () =>
     set((s) =>
       s.videoPreview?.fromSearch

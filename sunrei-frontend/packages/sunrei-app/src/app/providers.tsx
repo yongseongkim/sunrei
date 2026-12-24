@@ -3,9 +3,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { useEffect, useState } from 'react';
+import { resolveLayoutMode } from '@/domain/layout';
 import { useUiStore } from '@/stores/ui-store';
-
-const MOBILE_BREAKPOINT = 1024;
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -21,14 +20,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
       }),
   );
 
-  const setIsMobile = useUiStore((s) => s.setIsMobile);
+  const setLayoutMode = useUiStore((s) => s.setLayoutMode);
 
   useEffect(() => {
-    const update = () => setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
+    const update = () => setLayoutMode(resolveLayoutMode(window.innerWidth));
     update();
     window.addEventListener('resize', update);
     return () => window.removeEventListener('resize', update);
-  }, [setIsMobile]);
+  }, [setLayoutMode]);
 
   return (
     <QueryClientProvider client={queryClient}>

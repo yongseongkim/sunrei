@@ -44,15 +44,13 @@ export function BackPill({ onClick, children }: { onClick: () => void; children:
 
 /**
  * 지도를 아직 안 부른 영역으로 옮겼을 때 그 영역을 불러오는 버튼이다.
- * 모바일은 하단 시트 높이와 무관하게 보이도록 지역 칩 줄 아래에 두고, 지도를 덮는 펼침 상태에서는 숨긴다.
+ * 모바일은 유동 상단 바 높이에 맞춰 바로 아래에 두고, Fold 펼침과 데스크톱은 가시 지도 영역 하단 가운데에 둔다.
  */
 export function SearchNearbyButton({
   isFetching,
-  mobile,
   hidden,
 }: {
   isFetching: boolean;
-  mobile: boolean;
   hidden?: boolean;
 }) {
   const t = useTranslations('list');
@@ -60,14 +58,27 @@ export function SearchNearbyButton({
   const commit = useMapStore((s) => s.commitSearchArea);
   const mode = useMapStore((s) => s.mode);
   const videoPreview = useUiStore((s) => s.videoPreview);
+  const layoutMode = useUiStore((s) => s.layoutMode);
+  const topBarCollapsed = useUiStore((s) => s.topBarCollapsed);
+  const foldPanelOpen = useUiStore((s) => s.foldPanelOpen);
   // source 모드와 미리보기는 화면 영역과 관계없이 장소를 보여 주므로 버튼을 띄우지 않는다.
   if (mode !== 'nearby' || videoPreview || hidden) return null;
 
   const finding = isFetching && !pendingArea;
   if (!pendingArea && !finding) return null;
 
+  const positionClass =
+    layoutMode === 'mobile'
+      ? cn(
+          'left-1/2 -translate-x-1/2 transition-[top] duration-200 ease-out',
+          topBarCollapsed ? 'top-[42px]' : 'top-[74px]',
+        )
+      : layoutMode === 'fold' && foldPanelOpen
+        ? 'bottom-6 left-[calc(50%+158px)] -translate-x-1/2'
+        : 'bottom-7 left-1/2 -translate-x-1/2';
+
   return (
-    <div className={cn('absolute left-1/2 z-20 -translate-x-1/2', mobile ? 'top-[168px]' : 'bottom-7')}>
+    <div className={cn('absolute z-20', positionClass)}>
       <button
         onClick={commit}
         disabled={finding}
@@ -243,7 +254,13 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
                   hint={t('open')}
                   onClick={() => {
                     setSourceMode([s.id]);
-                    useUiStore.setState({ activePlaceId: null, videoPreview: null });
+                    useUiStore.setState((state) => ({
+                      activePlaceId: null,
+                      videoPreview: null,
+                      mobileSnap:
+                        state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
+                      foldPanelOpen: true,
+                    }));
                     setSourceFromSearch(true);
                     onClose();
                   }}
