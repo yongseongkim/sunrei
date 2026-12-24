@@ -5,7 +5,12 @@
     "filters": "Filters",
     "clear": "Clear",
     "back": "Back",
-    "close": "Close"
+    "close": "Close",
+    "collapsePanel": "Hide",
+    "openPanel": "Open panel",
+    "openListCount": "{count} places",
+    "collapseTopBar": "Hide top bar",
+    "expandTopBar": "Show top bar"
   },
   "list": {
     "title": "Places near map center",
@@ -25,7 +30,8 @@
     "inSeries": "{count, plural, one {Once} other {# times}} in this series",
     "viewList": "List",
     "viewMap": "Map",
-    "resizeSheet": "Resize list"
+    "resizeSheet": "Resize list",
+    "compactSearchHint": "Search"
   },
   "search": {
     "placeholder": "Search areas, channels, series",
@@ -74,7 +80,8 @@
     "loadingPlace": "Loading place…",
     "placeNotFound": "This place could not be found.",
     "placeLoadFailed": "Could not load this place. Please try again.",
-    "retry": "Try again"
+    "retry": "Try again",
+    "showDetail": "Details"
   },
   "tags": {
     "title": "Filter by tag",
@@ -115,6 +122,8 @@
     "markerMode": "Map icons",
     "sources": "Sources",
     "categories": "Categories",
+    "sourcesShort": "Src",
+    "categoriesShort": "Type",
     "markerLabel": "{name}, {category}, {count} sources, {mentions} mentions",
     "category": {
       "RESTAURANT": "Restaurant",

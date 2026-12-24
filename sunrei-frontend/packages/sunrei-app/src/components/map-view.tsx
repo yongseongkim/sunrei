@@ -185,8 +185,19 @@ function GoogleMapInner({
       const center = map.getCenter();
       if (bounds && center) onIdle(bounds, center.toJSON());
     });
+    // 지도를 직접 드래그하기 시작하면 유동 상단 바를 위로 접어 지도 영역을 넓힌다.
+    const dragListener = map.addListener('dragstart', () => {
+      const ui = useUiStore.getState();
+      if (
+        ui.layoutMode === 'mobile' ||
+        (ui.layoutMode === 'fold' && !ui.foldPanelOpen)
+      ) {
+        if (!ui.topBarCollapsed) ui.setTopBarCollapsed(true);
+      }
+    });
     return () => {
       listener.remove();
+      dragListener.remove();
       Object.values(markersRef.current).forEach((pin) => pin.remove());
       markersRef.current = {};
       setMap(null);

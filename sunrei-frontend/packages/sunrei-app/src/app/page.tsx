@@ -1,10 +1,11 @@
 'use client';
 
+import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
+import { MapPin, PanelLeftOpen } from 'lucide-react';
 import { StreetViewWindow, StreetViewNotice } from '@/components/street-view';
 import { replaceNavigationSelection } from '@/lib/navigation-history';
 import { cn } from '@/lib/utils';
-import { MapPin } from 'lucide-react';
 import { MapView } from '@/components/map-view';
 import { PlaceCard, PlaceCardSkeleton } from '@/components/place-card';
 import { FiltersPanel } from '@/components/filters';
@@ -16,8 +17,10 @@ import {
 } from '@/components/panels';
 import { SourceChannelPanel } from '@/components/source-channel';
 import { Sidebar } from '@/components/desktop/Sidebar';
+import { FoldPanel } from '@/components/fold/FoldPanel';
 import { PeekSheet } from '@/components/mobile/PeekSheet';
-import { SearchPill } from '@/components/wf';
+import { MiniPanelHeader } from '@/components/mobile/MiniPanelHeader';
+import { AdaptiveTopBar } from '@/components/adaptive-top-bar';
 import {
   AreaChip,
   MapControls,
@@ -37,10 +40,9 @@ import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useAuthStore } from '@/stores/auth-store';
 import { useFilterStore } from '@/stores/filter-store';
-import { useEffect } from 'react';
 
 export default function AppShell() {
-  const search = useTranslations('search');
+  const nav = useTranslations('nav');
   useOnboarding();
   useDeepLinkSync();
   useEffect(() => useAuthStore.getState().hydrate(), []);
@@ -51,11 +53,16 @@ export default function AppShell() {
   const selectedSourceIds = useMapStore((s) => s.selectedSourceIds);
   const pendingArea = useMapStore((s) => s.pendingArea);
 
-  const isMobile = useUiStore((s) => s.isMobile);
+  const layoutMode = useUiStore((s) => s.layoutMode);
+  const isMobile = layoutMode === 'mobile';
+  const isFold = layoutMode === 'fold';
+  const isDesktop = layoutMode === 'desktop';
+  const foldPanelOpen = useUiStore((s) => s.foldPanelOpen);
+  const setFoldPanelOpen = useUiStore((s) => s.setFoldPanelOpen);
+
   const activePlaceId = useUiStore((s) => s.activePlaceId);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
-  const openSearch = useUiStore((s) => s.openSearch);
   const searchOpen = useUiStore((s) => s.searchOpen);
   const videoPreview = useUiStore((s) => s.videoPreview);
 
@@ -175,9 +182,45 @@ export default function AppShell() {
       />
     ) : null;
 
+  const miniPanelHeader =
+    activePanel.kind !== 'nearby-list' ? (
+      <MiniPanelHeader panel={activePanel} />
+    ) : null;
+
+  const showFloatingStreetView =
+    !isMobile && streetViewOpen && Boolean(selectedSpot?.streetView);
+
+  const foldReopenButton = (
+    <button
+      type="button"
+      onClick={() => setFoldPanelOpen(true)}
+      aria-label={nav('openPanel')}
+      className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-[14px] border border-primary bg-accent-soft px-3 text-[12.5px] font-extrabold text-accent-ink shadow-[0_2px_10px_rgba(0,0,0,0.10)] transition-colors hover:bg-card"
+    >
+      <PanelLeftOpen className="h-4 w-4 shrink-0" strokeWidth={2.2} />
+      <span className="whitespace-nowrap">
+        {nav('openListCount', { count: visibleCards.length })}
+      </span>
+    </button>
+  );
+
+  const foldCollapsedReopenButton = (
+    <button
+      type="button"
+      onClick={() => setFoldPanelOpen(true)}
+      aria-label={nav('openPanel')}
+      className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-primary bg-accent-soft px-2.5 text-[11.5px] font-extrabold text-accent-ink shadow-[0_2px_8px_rgba(0,0,0,0.10)]"
+    >
+      <PanelLeftOpen className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
+      <span className="whitespace-nowrap">
+        {nav('openListCount', { count: visibleCards.length })}
+      </span>
+    </button>
+  );
+
   return (
-    <div className="fixed inset-0 flex bg-background text-foreground overflow-hidden">
-      {!isMobile && (
+    <div className="fixed inset-0 flex overflow-hidden bg-background text-foreground">
+      {isDesktop && (
         <Sidebar
           detailPanel={detailPanel}
           channelPanel={channelPanel}
@@ -198,59 +241,84 @@ export default function AppShell() {
           />
         </div>
 
-        <div
-          className={cn(
-            'absolute z-20',
-            isMobile ? 'left-3 top-[108px]' : 'right-[70px] top-[18px]',
-          )}
-        >
-          <MarkerIconSwitch />
-        </div>
-        {!isMobile && streetViewOpen && selectedSpot?.streetView && (
+        {/* 데스크톱 지도 상단 컨트롤 */}
+        {isDesktop && (
+          <>
+            <div className="absolute right-[70px] top-[18px] z-20">
+              <MarkerIconSwitch />
+            </div>
+            {!videoPreview && (
+              <>
+                <div className="absolute left-[18px] top-[18px] z-20">
+                  <AreaChip />
+                </div>
+                <div className="absolute right-[18px] top-[18px] z-20">
+                  <MapControls />
+                </div>
+              </>
+            )}
+          </>
+        )}
+
+        {/* Fold 펼침(720px~1023px): 좌측 접이식 플로팅 패널 + 풀하이트 지도 */}
+        {isFold && (
+          <>
+            <FoldPanel
+              detailPanel={detailPanel}
+              channelPanel={channelPanel}
+              listBody={listBody}
+              count={visibleCards.length}
+              showingPrevious={showingPrevious}
+            />
+            {foldPanelOpen ? (
+              <>
+                {!videoPreview && (
+                  <div className="absolute left-[332px] top-3 z-20">
+                    <AreaChip />
+                  </div>
+                )}
+                <div className="absolute right-3 top-3 z-20 flex items-center gap-1.5">
+                  <MarkerIconSwitch compact />
+                  {!videoPreview && <AuthControl variant="mobile" />}
+                </div>
+              </>
+            ) : (
+              <AdaptiveTopBar
+                variant="fold"
+                leadingSlot={foldReopenButton}
+                collapsedLeadingSlot={foldCollapsedReopenButton}
+                showSearch={!videoPreview}
+              />
+            )}
+            {!videoPreview && !showFloatingStreetView && (
+              <div className="absolute bottom-3 right-3 z-20">
+                <MapControls />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* 모바일(<720px): 1줄 유동 상단 바 */}
+        {isMobile && (
+          <AdaptiveTopBar variant="mobile" showSearch={!videoPreview} />
+        )}
+
+        {/* 데스크톱 및 Fold 펼침의 로드뷰 플로팅 창 */}
+        {showFloatingStreetView && selectedSpot && (
           <StreetViewWindow
             key={selectedSpot.id}
             spot={selectedSpot}
             sourceName={selectedSource?.name}
+            compact={isFold}
           />
         )}
-        {!isMobile && !videoPreview && (
-          <>
-            <div className="absolute left-[18px] top-[18px] z-20">
-              <AreaChip />
-            </div>
-            <div className="absolute right-[18px] top-[18px] z-20">
-              <MapControls />
-            </div>
-          </>
-        )}
 
-        {isMobile && !videoPreview && (
-          <>
-            <div className="absolute left-3 right-3 top-3 z-20 flex items-center gap-2">
-              <SearchPill
-                placeholder={search('placeholder')}
-                onClick={openSearch}
-                shadow
-                className="flex-1"
-              />
-              <AuthControl variant="mobile" />
-            </div>
-            <div className="absolute left-3 top-16 z-20">
-              <AreaChip />
-            </div>
-            <div className="absolute right-3 top-16 z-20">
-              <MapControls zoom={false} />
-            </div>
-          </>
-        )}
-
-        {isMobile && mobileSnap === 'full' && !detailPanel && (
-          <div className="absolute inset-0 z-[15] bg-black/20 pointer-events-none" />
+        {isMobile && mobileSnap === 'full' && !detailPanel && !channelPanel && (
+          <div className="pointer-events-none absolute inset-0 z-[15] bg-black/20" />
         )}
 
         <SearchNearbyButton
           isFetching={isFetching}
-          mobile={isMobile}
           hidden={isMobile && mobileSnap === 'full'}
         />
       </div>
@@ -259,6 +327,7 @@ export default function AppShell() {
         <PeekSheet
           detailPanel={detailPanel}
           channelPanel={channelPanel}
+          miniPanelHeader={miniPanelHeader}
           listBody={listBody}
           count={visibleCards.length}
           showingPrevious={showingPrevious}

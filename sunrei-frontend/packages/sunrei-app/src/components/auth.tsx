@@ -127,7 +127,7 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
           type="button"
           onClick={() => setOverlay('login')}
           aria-label={t('signIn')}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line2 bg-card text-ink2 shadow-[0_2px_8px_rgba(0,0,0,0.1)]"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line2 bg-card text-ink2 shadow-[0_2px_8px_rgba(0,0,0,0.1)]"
         >
           <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
             <circle cx="10" cy="6.5" r="3.2" />
@@ -156,7 +156,7 @@ export function AuthControl({ variant = 'header' }: { variant?: 'header' | 'mobi
         className={cn(
           'inline-flex items-center gap-1.5 rounded-full border',
           variant === 'mobile'
-            ? 'h-10 pl-[5px] pr-[7px] shadow-[0_2px_8px_rgba(0,0,0,0.08)]'
+            ? 'h-11 pl-[5px] pr-[7px] shadow-[0_2px_8px_rgba(0,0,0,0.08)]'
             : 'h-8 pl-[3px] pr-[9px]',
           menuOpen ? 'border-primary bg-accent-soft' : 'border-line2 bg-card'
         )}
@@ -217,7 +217,7 @@ export function LoginModal() {
     if (useUiStore.getState().overlay === 'login') navigateBack(() => setOverlay(null));
   };
   const { login, loading, error } = useGoogleLogin(close);
-  // 모바일 판단은 앱 레이아웃과 같은 1024px 기준(isMobile)을 따른다.
+  // 모바일 시트 모달 기준은 layoutMode === 'mobile'(< 720px)을 따른다.
   return (
     <SheetModal
       open={open}

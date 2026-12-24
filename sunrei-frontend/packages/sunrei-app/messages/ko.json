@@ -5,7 +5,12 @@
     "filters": "필터",
     "clear": "초기화",
     "back": "뒤로",
-    "close": "닫기"
+    "close": "닫기",
+    "collapsePanel": "접기",
+    "openPanel": "패널 열기",
+    "openListCount": "목록 {count}곳",
+    "collapseTopBar": "상단 바 접기",
+    "expandTopBar": "상단 바 펼치기"
   },
   "list": {
     "title": "지도 중심 기준 장소",
@@ -25,7 +30,8 @@
     "inSeries": "이 시리즈에서 {count}번",
     "viewList": "목록",
     "viewMap": "지도",
-    "resizeSheet": "목록 높이 바꾸기"
+    "resizeSheet": "목록 높이 바꾸기",
+    "compactSearchHint": "검색"
   },
   "search": {
     "placeholder": "지역, 채널, 시리즈 검색",
@@ -74,7 +80,8 @@
     "loadingPlace": "장소를 불러오는 중…",
     "placeNotFound": "장소를 찾을 수 없어요.",
     "placeLoadFailed": "장소를 불러오지 못했어요. 다시 시도해 주세요.",
-    "retry": "다시 시도"
+    "retry": "다시 시도",
+    "showDetail": "상세"
   },
   "tags": {
     "title": "태그로 필터",
@@ -115,6 +122,8 @@
     "markerMode": "지도 아이콘",
     "sources": "소스",
     "categories": "카테고리",
+    "sourcesShort": "소스",
+    "categoriesShort": "종류",
     "markerLabel": "{name}, {category}, 소스 {count}개, 소개 {mentions}회",
     "category": {
       "RESTAURANT": "음식점",

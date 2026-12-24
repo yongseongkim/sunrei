@@ -11,7 +11,7 @@ import { qk } from '@/lib/query-keys';
 import { cn } from '@/lib/utils';
 
 /** 지도를 옮길 때마다 Geocoding API를 부르지 않도록 지도 중심이 500ms 동안 그대로일 때만 조회하고, TanStack Query로 캐시한다. */
-function useAreaLabel(): string | null {
+export function useAreaLabel(): string | null {
   const center = useMapStore((s) => s.mapCenter);
   const [debounced, setDebounced] = useState(center);
 
@@ -122,7 +122,7 @@ export function MapControls({ zoom = true }: { zoom?: boolean }) {
 }
 
 /** Marker presentation is a local preference and never changes the map query or history. */
-export function MarkerIconSwitch() {
+export function MarkerIconSwitch({ compact = false }: { compact?: boolean }) {
   const t = useTranslations('map');
   const mode = useMarkerStore((state) => state.mode);
   const setMode = useMarkerStore((state) => state.setMode);
@@ -131,24 +131,59 @@ export function MarkerIconSwitch() {
     <div
       role="group"
       aria-label={t('markerMode')}
-      className="flex rounded-xl border border-line2 bg-card p-1 shadow-md"
+      className={cn(
+        'flex shrink-0 border border-line2 bg-card shadow-[0_2px_8px_rgba(0,0,0,0.10)]',
+        compact ? 'h-11 items-center overflow-hidden rounded-[14px]' : 'rounded-xl p-1 shadow-md',
+      )}
     >
-      {(['source', 'category'] as const).map((value) => (
-        <button
-          type="button"
-          key={value}
-          aria-pressed={mode === value}
-          onClick={() => setMode(value)}
-          className={cn(
-            'min-h-11 rounded-lg px-3 text-xs font-bold',
-            mode === value
-              ? 'bg-primary text-primary-foreground'
-              : 'text-ink2 hover:bg-bg2',
-          )}
-        >
-          {t(value === 'source' ? 'sources' : 'categories')}
-        </button>
-      ))}
+      {(['source', 'category'] as const).map((value) => {
+        const active = mode === value;
+        const labelKey = compact
+          ? value === 'source'
+            ? 'sourcesShort'
+            : 'categoriesShort'
+          : value === 'source'
+            ? 'sources'
+            : 'categories';
+        if (compact) {
+          return (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={active}
+              onClick={() => setMode(value)}
+              className="flex min-h-11 items-center justify-center px-[3px] first:pl-1 last:pr-1"
+            >
+              <span
+                className={cn(
+                  'flex h-[34px] items-center justify-center whitespace-nowrap rounded-[10px] px-2.5 text-[11.5px] font-bold transition-colors',
+                  active
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-ink2 hover:bg-bg2',
+                )}
+              >
+                {t(labelKey)}
+              </span>
+            </button>
+          );
+        }
+        return (
+          <button
+            type="button"
+            key={value}
+            aria-pressed={active}
+            onClick={() => setMode(value)}
+            className={cn(
+              'min-h-11 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition-colors',
+              active
+                ? 'bg-primary text-primary-foreground'
+                : 'text-ink2 hover:bg-bg2',
+            )}
+          >
+            {t(labelKey)}
+          </button>
+        );
+      })}
     </div>
   );
 }

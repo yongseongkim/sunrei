@@ -12,10 +12,12 @@ export function StreetViewWindow({
   spot,
   sourceName,
   mobile = false,
+  compact = false,
 }: {
   spot: SunreiSpotDTO;
   sourceName?: string;
   mobile?: boolean;
+  compact?: boolean;
 }) {
   const t = useTranslations('streetView');
   const expanded = useUiStore((state) => state.streetViewExpanded);
@@ -93,7 +95,9 @@ export function StreetViewWindow({
           ? 'fixed inset-0 z-[80] rounded-none'
           : mobile
             ? 'my-3 w-full max-w-[358px] rounded-xl'
-            : 'absolute bottom-5 right-5 z-30 w-[416px] max-w-[calc(100%-40px)] rounded-xl',
+            : compact
+              ? 'absolute bottom-3 right-3 z-30 w-[280px] max-w-[calc(100%-336px)] rounded-xl'
+              : 'absolute bottom-5 right-5 z-30 w-[416px] max-w-[calc(100%-40px)] rounded-xl',
       )}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-line pl-3">
@@ -124,7 +128,7 @@ export function StreetViewWindow({
       <div
         className={cn(
           'relative bg-bg2',
-          expanded ? 'min-h-0 flex-1' : mobile ? 'h-[174px]' : 'h-[216px]',
+          expanded ? 'min-h-0 flex-1' : mobile ? 'h-[174px]' : compact ? 'h-[146px]' : 'h-[216px]',
         )}
       >
         <div ref={element} className="absolute inset-0" />
