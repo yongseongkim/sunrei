@@ -8,6 +8,7 @@ import { useSourceDetail } from '@/hooks/use-map';
 import { SectionLabel } from '@/components/desktop/SourceRail';
 import { Avatar, sourceAvatarUrl } from '@/components/wf';
 import { BackPill } from '@/components/panels';
+import { cn } from '@/lib/utils';
 
 /**
  * 검색이나 "주변 소스" 레일에서 Source를 고르면 목록 자리에 열리는 채널 화면이다.
@@ -25,6 +26,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
   const sourceFromSearch = useUiStore((s) => s.sourceFromSearch);
   const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
+  const isSheetLayout = useUiStore((s) => s.layoutMode !== 'desktop');
   const { data, isLoading } = useSourceDetail(sourceId);
 
   const back = () => {
@@ -45,13 +47,18 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="border-b border-line px-4 pb-[14px] pt-2 lg:pt-[15px]">
-        <BackPill onClick={back}>{sourceFromSearch ? search('back') : nav('back')}</BackPill>
-        {isLoading || !source ? (
-          <div className="grid place-items-center py-6">
-            <Loader2 className="h-5 w-5 animate-spin text-ink3" />
-          </div>
-        ) : (
-          <>
+        <div
+          data-sheet-header
+          className={cn(
+            isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+          )}
+        >
+          <BackPill onClick={back}>{sourceFromSearch ? search('back') : nav('back')}</BackPill>
+          {isLoading || !source ? (
+            <div className="grid place-items-center py-6">
+              <Loader2 className="h-5 w-5 animate-spin text-ink3" />
+            </div>
+          ) : (
             <div className="flex items-center gap-2.5">
               <Avatar label={source.name} src={sourceAvatarUrl(source, 44)} size={44} />
               <div className="min-w-0 flex-1">
@@ -62,19 +69,19 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
                 </div>
               </div>
             </div>
-            {source.externalUrl && (
-              <a
-                href={source.externalUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line2 bg-card px-[13px] text-[12.5px] font-bold text-foreground hover:border-ink3"
-              >
-                {/* 라벨 끝의 "↗"가 외부 링크 표시라 아이콘은 YouTube 재생 표시만 둔다. */}
-                {source.type === 'YOUTUBE' && <Play className="h-3 w-3 fill-primary text-primary" />}
-                {externalLabel}
-              </a>
-            )}
-          </>
+          )}
+        </div>
+        {!isLoading && source?.externalUrl && (
+          <a
+            href={source.externalUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line2 bg-card px-[13px] text-[12.5px] font-bold text-foreground hover:border-ink3"
+          >
+            {/* 라벨 끝의 "↗"가 외부 링크 표시라 아이콘은 YouTube 재생 표시만 둔다. */}
+            {source.type === 'YOUTUBE' && <Play className="h-3 w-3 fill-primary text-primary" />}
+            {externalLabel}
+          </a>
         )}
       </div>
 

@@ -1,8 +1,15 @@
 'use client';
 
+import { isAxiosError } from 'axios';
 import { useTranslations } from 'next-intl';
 import { ChevronLeft, ChevronUp, Navigation } from 'lucide-react';
-import { formatDistance, groupSpotsByPlace, type ActivePanel } from '@/domain/map';
+import {
+  distanceMeters,
+  formatDistance,
+  googleMapsDirectionsUrl,
+  groupSpotsByPlace,
+  type ActivePanel,
+} from '@/domain/map';
 import { navigateBack } from '@/lib/navigation-history';
 import { usePlaceDetail, useSourceDetail, useSunreiDetail } from '@/hooks/use-map';
 import { useTagLabel } from '@/lib/i18n';
@@ -11,23 +18,9 @@ import { useUiStore } from '@/stores/ui-store';
 import { Avatar, sourceAvatarUrl } from '@/components/wf';
 import { ClosedChip } from '@/components/place-card';
 
-function distanceMeters(
-  a: { lat: number; lng: number },
-  b: { lat: number; lng: number },
-): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
-
 /**
- * 모바일(<720px)에서 장소 상세·채널·시리즈 미리보기를 peek(98px)으로 접었을 때 보여 주는 미니 요약 바다.
- * 지도의 핀 맥락을 유지하면서 뒤로 가기·길찾기·상세 펼치기를 한 번에 수행할 수 있다.
+ * 모바일·Fold 바텀시트에서 장소 상세·채널·시리즈 미리보기를 peek(98px)으로 접었을 때 보여 주는 미니 요약 바다.
+ * 전체 요약 바([data-sheet-header])에서 바로 위로 드래그하거나 탭해 펼칠 수 있으며, 뒤로 가기·길찾기는 그대로 누를 수 있다.
  */
 export function MiniPanelHeader({ panel }: { panel: ActivePanel }) {
   if (panel.kind === 'place-detail') {
@@ -51,9 +44,14 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
   const mapCenter = useMapStore((s) => s.mapCenter);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
   const setMobileSnap = useUiStore((s) => s.setMobileSnap);
-  const { data } = usePlaceDetail(placeId);
+  const { data, isLoading, error } = usePlaceDetail(placeId);
 
   const place = data?.place;
+  const fallbackTitle = isLoading
+    ? t('loadingPlace')
+    : isAxiosError(error) && error.response?.status === 404
+      ? t('placeNotFound')
+      : t('placeLoadFailed');
   const mentions = data?.mentions ?? [];
   const firstTag = mentions.flatMap((m) => m.tags)[0];
   const dist =
@@ -77,14 +75,13 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
         .join(' ')
     : place?.address ?? '';
 
-  const mapsDir = place
-    ? `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}${
-        place.googleMapsId ? `&destination_place_id=${place.googleMapsId}` : ''
-      }`
-    : null;
+  const mapsDir = place ? googleMapsDirectionsUrl(place) : null;
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-1.5 px-3.5 pb-2">
+    <div
+      data-sheet-header
+      className="flex flex-1 cursor-grab touch-none select-none flex-col justify-center gap-1.5 px-3.5 pb-2 active:cursor-grabbing"
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -95,13 +92,9 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
           <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.5} />
         </button>
 
-        <button
-          type="button"
-          onClick={() => setMobileSnap('half')}
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-        >
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
           <span className="truncate text-[15px] font-extrabold text-foreground">
-            {place?.name ?? t('loadingPlace')}
+            {place?.name ?? fallbackTitle}
           </span>
           {place?.isClosed && <ClosedChip label={t('closed')} />}
           {firstTag && !place?.isClosed && (
@@ -114,7 +107,7 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
               {formatDistance(dist)}
             </span>
           )}
-        </button>
+        </div>
 
         <button
           type="button"
@@ -165,7 +158,10 @@ function MiniSourceBar({ sourceId }: { sourceId: string }) {
   };
 
   return (
-    <div className="flex flex-1 items-center gap-2.5 px-3.5 pb-2">
+    <div
+      data-sheet-header
+      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-3.5 pb-2 active:cursor-grabbing"
+    >
       <button
         type="button"
         onClick={() => navigateBack(back)}
@@ -177,11 +173,7 @@ function MiniSourceBar({ sourceId }: { sourceId: string }) {
       {source && (
         <Avatar label={source.name} src={sourceAvatarUrl(source, 30)} size={30} />
       )}
-      <button
-        type="button"
-        onClick={() => setMobileSnap('half')}
-        className="min-w-0 flex-1 text-left"
-      >
+      <div className="min-w-0 flex-1 text-left">
         <div className="truncate text-[14.5px] font-extrabold text-foreground">
           {source?.name ?? '…'}
         </div>
@@ -192,7 +184,7 @@ function MiniSourceBar({ sourceId }: { sourceId: string }) {
               ` · ${td('spotCount', { count: source.placeCount })}`}
           </div>
         )}
-      </button>
+      </div>
       <button
         type="button"
         onClick={() => setMobileSnap('half')}
@@ -217,7 +209,10 @@ function MiniPreviewBar({ sunreiId }: { sunreiId: string }) {
   const count = sunrei ? groupSpotsByPlace(sunrei).length : 0;
 
   return (
-    <div className="flex flex-1 items-center gap-2.5 px-3.5 pb-2">
+    <div
+      data-sheet-header
+      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-3.5 pb-2 active:cursor-grabbing"
+    >
       <button
         type="button"
         onClick={() => navigateBack(exit)}
@@ -233,11 +228,7 @@ function MiniPreviewBar({ sunreiId }: { sunreiId: string }) {
           size={30}
         />
       )}
-      <button
-        type="button"
-        onClick={() => setMobileSnap('half')}
-        className="min-w-0 flex-1 text-left"
-      >
+      <div className="min-w-0 flex-1 text-left">
         <div className="truncate text-[14px] font-extrabold text-foreground">
           {sunrei?.title ?? '…'}
         </div>
@@ -246,7 +237,7 @@ function MiniPreviewBar({ sunreiId }: { sunreiId: string }) {
             {sunrei.source.name} · {td('spotCount', { count })}
           </div>
         )}
-      </button>
+      </div>
       <button
         type="button"
         onClick={() => setMobileSnap('half')}

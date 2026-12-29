@@ -20,10 +20,17 @@ function loadTs(relPath) {
   return cjsModule.exports;
 }
 
-const { resolveActivePanel, dimmedPlaceIds, formatDistance, groupSpotsByPlace } =
-  loadTs('../src/domain/map.ts');
+const {
+  resolveActivePanel,
+  dimmedPlaceIds,
+  distanceMeters,
+  formatDistance,
+  googleMapsDirectionsUrl,
+  googleMapsSearchUrl,
+  groupSpotsByPlace,
+} = loadTs('../src/domain/map.ts');
 const { fittedImageUrl } = loadTs('../src/components/wf/source-meta.ts');
-const { linkKind } = loadTs('../src/lib/utils.ts');
+const { linkKind, sanitizeSvgId } = loadTs('../src/lib/utils.ts');
 
 test('resolveActivePanel enforces precedence: place detail > video preview > source channel > nearby', () => {
   assert.deepEqual(
@@ -63,6 +70,37 @@ test('formatDistance formats meters and kilometers cleanly', () => {
   assert.equal(formatDistance(423.6), '424 m');
   assert.equal(formatDistance(1000), '1.0 km');
   assert.equal(formatDistance(2450), '2.5 km');
+});
+
+test('distanceMeters and Google Maps URL builders compute shared place metadata safely', () => {
+  assert.equal(distanceMeters({ lat: 37.5665, lng: 126.978 }, { lat: 37.5665, lng: 126.978 }), 0);
+  const seoulToCityHall = distanceMeters(
+    { lat: 37.5665, lng: 126.978 },
+    { lat: 37.5704, lng: 126.9822 },
+  );
+  assert.ok(seoulToCityHall > 550 && seoulToCityHall < 600);
+
+  const withPlaceId = {
+    name: 'Café & Bar',
+    latitude: 35.662,
+    longitude: 139.734,
+    googleMapsId: 'ChIJ+abc&123',
+  };
+  const dirUrl = new URL(googleMapsDirectionsUrl(withPlaceId));
+  assert.equal(dirUrl.searchParams.get('destination'), '35.662,139.734');
+  assert.equal(dirUrl.searchParams.get('destination_place_id'), 'ChIJ+abc&123');
+
+  const searchUrl = new URL(googleMapsSearchUrl(withPlaceId));
+  assert.equal(searchUrl.searchParams.get('query'), 'Café & Bar');
+  assert.equal(searchUrl.searchParams.get('query_place_id'), 'ChIJ+abc&123');
+
+  const coordsOnly = { name: 'Spot', latitude: 35.662, longitude: 139.734, googleMapsId: null };
+  const coordsDir = new URL(googleMapsDirectionsUrl(coordsOnly));
+  assert.equal(coordsDir.searchParams.get('destination'), '35.662,139.734');
+  assert.equal(coordsDir.searchParams.has('destination_place_id'), false);
+  const coordsSearch = new URL(googleMapsSearchUrl(coordsOnly));
+  assert.equal(coordsSearch.searchParams.get('query'), '35.662,139.734');
+  assert.equal(coordsSearch.searchParams.has('query_place_id'), false);
 });
 
 test('groupSpotsByPlace aggregates repeated visits to the same place into one card with takes', () => {
@@ -140,4 +178,10 @@ test('fittedImageUrl chooses the smallest image covering 2x display width', () =
   assert.equal(fittedImageUrl(multi, 100), 'https://cdn/400.jpg');
   assert.equal(fittedImageUrl(multi, 500), 'https://cdn/1200.jpg');
   assert.equal(fittedImageUrl(null, 100), undefined);
+});
+
+test('sanitizeSvgId strips React useId delimiters that break SVG url(#...) references', () => {
+  assert.equal(sanitizeSvgId('«R1»'), 'brand-R1');
+  assert.equal(sanitizeSvgId(':r_2:'), 'brand-r_2');
+  assert.match(sanitizeSvgId('«R1a»'), /^[a-zA-Z][a-zA-Z0-9_-]*$/);
 });

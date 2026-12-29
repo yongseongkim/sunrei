@@ -50,13 +50,15 @@ const ids = (value: string | null) => [...new Set((value ?? '').split(',').map((
 export function navigationFromUrl(url: URL, current: NavigationSnapshot): NavigationSnapshot {
   const sourceIds = ids(url.searchParams.get('sourceIds'));
   const sunreiId = url.searchParams.get('sunrei')?.trim() || null;
+  const placeId = url.searchParams.get('place') || null;
+  const opensPanel = Boolean(placeId || sunreiId || sourceIds.length > 0);
   return {
     ...current,
     sourceIds,
     tagIds: ids(url.searchParams.get('tags')),
-    placeId: url.searchParams.get('place') || null,
+    placeId,
     spotId: url.searchParams.has('place') ? url.searchParams.get('spot') || null : null,
-    streetViewOpen: !!url.searchParams.get('place') && !!url.searchParams.get('spot') && url.searchParams.get('view') === 'streetview',
+    streetViewOpen: !!placeId && !!url.searchParams.get('spot') && url.searchParams.get('view') === 'streetview',
     streetViewExpanded: false,
     streetViewCamera: null,
     preview: sunreiId ? { sunreiId } : null,
@@ -64,6 +66,7 @@ export function navigationFromUrl(url: URL, current: NavigationSnapshot): Naviga
     searchQuery: url.searchParams.get('search') ?? '',
     overlay: null,
     sourceFromSearch: false,
+    mobileSnap: opensPanel && current.mobileSnap === 'peek' ? 'half' : current.mobileSnap,
     scrollTop: 0,
   };
 }

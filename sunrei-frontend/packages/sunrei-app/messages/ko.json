@@ -6,9 +6,6 @@
     "clear": "초기화",
     "back": "뒤로",
     "close": "닫기",
-    "collapsePanel": "접기",
-    "openPanel": "패널 열기",
-    "openListCount": "목록 {count}곳",
     "collapseTopBar": "상단 바 접기",
     "expandTopBar": "상단 바 펼치기"
   },

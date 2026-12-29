@@ -6,9 +6,6 @@
     "clear": "Clear",
     "back": "Back",
     "close": "Close",
-    "collapsePanel": "Hide",
-    "openPanel": "Open panel",
-    "openListCount": "{count} places",
     "collapseTopBar": "Hide top bar",
     "expandTopBar": "Show top bar"
   },

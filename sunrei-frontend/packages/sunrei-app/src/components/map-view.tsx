@@ -11,6 +11,7 @@ import {
 } from '@/lib/map-markers';
 import { sourceAvatarUrl } from '@/components/wf/source-meta';
 import { config } from '@/lib/config';
+import { resolveMapFocusPadding, sheetSnapHeights } from '@/domain/layout';
 import { mapScopeKey } from '@/lib/navigation-history';
 import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -185,14 +186,11 @@ function GoogleMapInner({
       const center = map.getCenter();
       if (bounds && center) onIdle(bounds, center.toJSON());
     });
-    // 지도를 직접 드래그하기 시작하면 유동 상단 바를 위로 접어 지도 영역을 넓힌다.
+    // 모바일(<720px)에서 지도를 직접 드래그하기 시작하면 유동 상단 바를 위로 접어 지도 영역을 넓힌다.
     const dragListener = map.addListener('dragstart', () => {
       const ui = useUiStore.getState();
-      if (
-        ui.layoutMode === 'mobile' ||
-        (ui.layoutMode === 'fold' && !ui.foldPanelOpen)
-      ) {
-        if (!ui.topBarCollapsed) ui.setTopBarCollapsed(true);
+      if (ui.layoutMode === 'mobile' && !ui.topBarCollapsed) {
+        ui.setTopBarCollapsed(true);
       }
     });
     return () => {
@@ -305,6 +303,13 @@ function GoogleMapInner({
           : null;
       return;
     }
+    const currentFocusPadding = () => {
+      const ui = useUiStore.getState();
+      const vh = typeof window === 'undefined' ? 660 : window.innerHeight;
+      const hasPanel = Boolean(ui.activePlaceId || ui.videoPreview || mode === 'source');
+      const sheetHeightPx = sheetSnapHeights(vh, hasPanel, ui.layoutMode)[ui.mobileSnap];
+      return resolveMapFocusPadding({ layoutMode: ui.layoutMode, sheetHeightPx });
+    };
     if (videoPreview && !previewSpots?.length) return;
     if (previewSpots && previewSpots.length) {
       const key = 'preview:' + previewSpots.map((s) => s.id).join(',');
@@ -315,6 +320,7 @@ function GoogleMapInner({
           lat: s.place.latitude,
           lng: s.place.longitude,
         })),
+        { padding: currentFocusPadding() },
       );
       return;
     }
@@ -324,6 +330,7 @@ function GoogleMapInner({
       fittedKeyRef.current = key;
       fitToPoints(
         cards.map((c) => ({ lat: c.place.latitude, lng: c.place.longitude })),
+        { padding: currentFocusPadding() },
       );
       return;
     }

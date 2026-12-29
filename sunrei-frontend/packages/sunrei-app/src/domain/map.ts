@@ -65,11 +65,53 @@ export function dimmedPlaceIds(
   return dimmed;
 }
 
+export function distanceMeters(a: LatLng, b: LatLng): number {
+  const R = 6371000;
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const s =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(s));
+}
+
 /** 거리를 사람이 읽기 쉬운 m / km 문자열로 바꾼다. */
 export function formatDistance(meters?: number | null): string {
   if (meters == null || !Number.isFinite(meters)) return '';
   if (meters < 1000) return `${Math.round(meters)} m`;
   return `${(meters / 1000).toFixed(1)} km`;
+}
+
+export interface PlaceMapLinkTarget {
+  name: string;
+  latitude: number;
+  longitude: number;
+  googleMapsId?: string | null;
+}
+
+export function googleMapsDirectionsUrl(
+  place: Pick<PlaceMapLinkTarget, 'latitude' | 'longitude' | 'googleMapsId'>,
+): string {
+  const params = new URLSearchParams({
+    api: '1',
+    destination: `${place.latitude},${place.longitude}`,
+  });
+  if (place.googleMapsId) {
+    params.set('destination_place_id', place.googleMapsId);
+  }
+  return `https://www.google.com/maps/dir/?${params.toString()}`;
+}
+
+export function googleMapsSearchUrl(place: PlaceMapLinkTarget): string {
+  const params = new URLSearchParams({
+    api: '1',
+    query: place.googleMapsId ? place.name : `${place.latitude},${place.longitude}`,
+  });
+  if (place.googleMapsId) {
+    params.set('query_place_id', place.googleMapsId);
+  }
+  return `https://www.google.com/maps/search/?${params.toString()}`;
 }
 
 /**

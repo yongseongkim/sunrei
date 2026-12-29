@@ -31,14 +31,11 @@ interface UiState {
 
   layoutMode: LayoutMode;
   setLayoutMode: (mode: LayoutMode) => void;
-  isMobile: boolean;
-  setIsMobile: (m: boolean) => void;
+  /** mobile(전체 폭)과 fold(좌측 320px 도킹) 바텀시트가 함께 쓰는 스냅 단계다. */
   mobileSnap: Snap;
   setMobileSnap: (snap: Snap) => void;
   topBarCollapsed: boolean;
   setTopBarCollapsed: (collapsed: boolean) => void;
-  foldPanelOpen: boolean;
-  setFoldPanelOpen: (open: boolean) => void;
 
   activePlaceId: string | null;
   setActivePlace: (id: string | null) => void;
@@ -68,15 +65,16 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set) => ({
   layoutMode: 'desktop',
-  setLayoutMode: (layoutMode) => set({ layoutMode, isMobile: layoutMode === 'mobile' }),
-  isMobile: false,
-  setIsMobile: (m) => set((s) => ({ isMobile: m, layoutMode: m ? 'mobile' : s.layoutMode === 'mobile' ? 'desktop' : s.layoutMode })),
+  setLayoutMode: (layoutMode) =>
+    set((state) =>
+      state.layoutMode === layoutMode
+        ? state
+        : { layoutMode, topBarCollapsed: false },
+    ),
   mobileSnap: 'peek',
   setMobileSnap: (mobileSnap) => set({ mobileSnap }),
   topBarCollapsed: false,
   setTopBarCollapsed: (topBarCollapsed) => set({ topBarCollapsed }),
-  foldPanelOpen: true,
-  setFoldPanelOpen: (foldPanelOpen) => set({ foldPanelOpen }),
 
   ...closedView,
   selectSpot: (placeId, spotId, open) =>
@@ -88,7 +86,6 @@ export const useUiStore = create<UiState>((set) => ({
       streetViewCamera:
         state.activeSpotId === spotId ? state.streetViewCamera : null,
       mobileSnap: state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
-      foldPanelOpen: true,
     })),
   closeStreetView: () =>
     set({ streetViewOpen: false, streetViewExpanded: false }),
@@ -104,7 +101,6 @@ export const useUiStore = create<UiState>((set) => ({
       ...closedView,
       activePlaceId: id,
       mobileSnap: id && state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
-      foldPanelOpen: id ? true : state.foldPanelOpen,
     })),
 
   searchOpen: false,
@@ -130,7 +126,6 @@ export const useUiStore = create<UiState>((set) => ({
       videoPreview: { sunreiId, fromSearch },
       activePlaceId: null,
       mobileSnap: state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
-      foldPanelOpen: true,
     })),
   exitVideoPreview: () =>
     set((s) =>

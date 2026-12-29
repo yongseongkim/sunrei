@@ -4,8 +4,7 @@ import { useTranslations } from 'next-intl';
 import { TagChipRail } from '@/components/panels';
 import { AuthControl } from '@/components/auth';
 import { SourceRail, SectionLabel } from '@/components/desktop/SourceRail';
-import { SearchPill } from '@/components/wf';
-import { BrandMark } from '@/components/wf/BrandMark';
+import { BrandMark, SearchPill } from '@/components/wf';
 import { useUiStore } from '@/stores/ui-store';
 import type { ReactNode } from 'react';
 

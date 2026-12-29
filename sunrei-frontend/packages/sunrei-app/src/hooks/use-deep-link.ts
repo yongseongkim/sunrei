@@ -82,6 +82,20 @@ function restoreScroll(snapshot: NavigationSnapshot, onDone: () => void): () => 
   return stop;
 }
 
+const NAVIGATION_UI_KEYS = [
+  'activePlaceId',
+  'activeSpotId',
+  'streetViewOpen',
+  'streetViewExpanded',
+  'streetViewCamera',
+  'videoPreview',
+  'searchOpen',
+  'searchQuery',
+  'sourceFromSearch',
+  'mobileSnap',
+  'overlay',
+] as const;
+
 /** Browser Back/Forward and in-app Back restore the same navigation snapshot. */
 export function useDeepLinkSync() {
   useEffect(() => {
@@ -140,12 +154,17 @@ export function useDeepLinkSync() {
     const subscriptions = [
       useMapStore.subscribe(history.schedule),
       useUiStore.subscribe((state, previous) => {
+        const changedNavKeys = NAVIGATION_UI_KEYS.filter(
+          (key) => state[key] !== previous[key],
+        );
+        if (changedNavKeys.length === 0) return;
         clearTimeout(cameraTimer);
-        const cameraOnly = state.streetViewCamera !== previous.streetViewCamera &&
-          (Object.keys(state) as (keyof typeof state)[]).every(key => key === 'streetViewCamera' || state[key] === previous[key]);
         // A drag can emit many POV events. Persist the final camera without a history write per frame.
-        if (cameraOnly) cameraTimer = setTimeout(history.schedule, 250);
-        else history.schedule();
+        if (changedNavKeys.length === 1 && changedNavKeys[0] === 'streetViewCamera') {
+          cameraTimer = setTimeout(history.schedule, 250);
+        } else {
+          history.schedule();
+        }
       }),
       useFilterStore.subscribe(history.schedule),
     ];
