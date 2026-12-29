@@ -3,6 +3,8 @@
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
 import { MapPin } from 'lucide-react';
+import { resolveOverlayPlacement } from '@/domain/layout';
+import { cn } from '@/lib/utils';
 import { useMapStore, SEOUL } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
 import type { LatLng } from '@/hooks/use-map';
@@ -84,6 +86,8 @@ export function Onboarding() {
   const t = useTranslations('geo');
   const onboarding = useUiStore((s) => s.onboarding);
   const setOnboarding = useUiStore((s) => s.setOnboarding);
+  const placement = useUiStore((s) => resolveOverlayPlacement(s.layoutMode));
+  const isFold = placement === 'bottom-left';
   const panTo = useMapStore((s) => s.panTo);
   if (onboarding === 'done') return null;
 
@@ -99,9 +103,25 @@ export function Onboarding() {
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 p-4">
+    <div
+      className={cn(
+        'fixed inset-0 z-[70] flex',
+        isFold
+          ? onboarding === 'priming'
+            ? 'items-end justify-start bg-black/15 pb-3 pl-3'
+            : 'items-center justify-center bg-black/20 pl-[332px] pr-3'
+          : 'items-center justify-center bg-black/35 p-4',
+      )}
+    >
       {onboarding === 'priming' ? (
-        <div className="w-full max-w-[432px] rounded-[18px] bg-card px-[22px] pb-5 pt-[26px] text-center shadow-[0_16px_48px_rgba(0,0,0,0.2)] sm:px-[30px] sm:pb-6 sm:pt-[30px]">
+        <div
+          className={cn(
+            'rounded-[18px] bg-card px-[22px] pb-5 pt-[26px] text-center shadow-[0_16px_48px_rgba(0,0,0,0.2)]',
+            isFold
+              ? 'w-[320px] max-w-[calc(100vw-24px)] border border-line2'
+              : 'w-full max-w-[432px] sm:px-[30px] sm:pb-6 sm:pt-[30px]',
+          )}
+        >
           <div className="mx-auto grid h-[52px] w-[52px] place-items-center rounded-[14px] border-2 border-primary bg-accent-soft">
             <MapPin className="h-6 w-6 text-accent-ink" strokeWidth={1.5} />
           </div>

@@ -182,12 +182,16 @@ export function StreetViewWindow({
 }
 export function StreetViewNotice() {
   const notice = useUiStore((state) => state.streetViewNotice);
+  const isFold = useUiStore((state) => state.layoutMode === 'fold');
   const t = useTranslations('streetView');
   if (!notice) return null;
   return (
     <div
       role="status"
-      className="fixed bottom-5 left-1/2 z-[90] flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-xl border border-line2 bg-card p-3 text-sm shadow-lg"
+      className={cn(
+        'fixed bottom-5 z-[90] flex max-w-[90%] -translate-x-1/2 items-center gap-2 rounded-xl border border-line2 bg-card p-3 text-sm shadow-lg',
+        isFold ? 'left-[calc(50%+166px)]' : 'left-1/2',
+      )}
     >
       {t('unavailable')}
       <button

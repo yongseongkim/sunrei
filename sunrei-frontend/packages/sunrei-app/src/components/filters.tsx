@@ -8,6 +8,7 @@ import { useTags } from '@/hooks/use-discovery';
 import { useTagLabel } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { navigateBack } from '@/lib/navigation-history';
+import { resolveOverlayPlacement } from '@/domain/layout';
 import { dimmedPlaceIds } from '@/domain/map';
 import { SheetModal } from '@/components/wf';
 import type { PlaceCardDTO } from '@/dto';
@@ -19,7 +20,8 @@ export function FiltersPanel({ places }: { places: PlaceCardDTO[] }) {
   const locale = useLocale();
   const open = useUiStore((s) => s.overlay === 'filters');
   const setOverlay = useUiStore((s) => s.setOverlay);
-  const isMobile = useUiStore((s) => s.isMobile);
+  const placement = useUiStore((s) => resolveOverlayPlacement(s.layoutMode));
+  const isSheet = placement !== 'center';
   const { data: tags = [] } = useTags();
   const activeTagIds = useFilterStore((s) => s.activeTagIds);
   const toggleTag = useFilterStore((s) => s.toggleTag);
@@ -31,13 +33,20 @@ export function FiltersPanel({ places }: { places: PlaceCardDTO[] }) {
   return (
     <SheetModal
       open={open}
-      isMobile={isMobile}
+      placement={placement}
       label={t('title')}
       onClose={close}
-      backdropClassName="absolute z-40 bg-black/30"
-      panelClassName={isMobile ? 'w-full' : 'w-[440px] max-w-[92vw] rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.18)]'}
+      backdropClassName={cn(
+        'absolute z-40',
+        placement === 'bottom-left' ? 'bg-black/15' : 'bg-black/30',
+      )}
+      panelClassName={
+        placement === 'center'
+          ? 'w-[440px] max-w-[92vw] rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.18)]'
+          : undefined
+      }
     >
-      <div className={cn('flex max-h-[80vh] flex-col', isMobile ? 'px-[18px] pb-[22px] pt-1' : 'p-[22px]')}>
+      <div className={cn('flex max-h-[80vh] flex-col', isSheet ? 'px-[18px] pb-[22px] pt-1' : 'p-[22px]')}>
         <div className="flex items-center">
           <span className="text-[16px] font-extrabold">{t('title')}</span>
           <button onClick={close} aria-label={nav('close')} className="ml-auto text-ink2 hover:text-foreground">

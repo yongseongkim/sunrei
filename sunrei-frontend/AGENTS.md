@@ -64,12 +64,14 @@ pnpm codegen
 ## sunrei-app
 
 모든 화면을 지도 페이지 하나(`src/app/page.tsx`)에서 처리한다.
-장소 상세, 채널 화면, Sunrei 미리보기는 route가 아니라 데스크톱 사이드바, Fold 좌측 플로팅 패널, 모바일 아래 시트 안에서 바뀌는 패널이다.
+장소 상세, 채널 화면, Sunrei 미리보기는 route가 아니라 데스크톱 사이드바와 모바일·Fold 바텀시트 안에서 바뀌는 패널이다.
 화면 폭은 `src/domain/layout.ts`에서 세 단계로 나눈다.
-720px 미만(`mobile`)은 1줄(44px) 유동 상단 바와 드래그 하단 시트(`peek 64px` 시작, 상세·채널 미니 접기 `98px`)를 쓰고, 지도를 드래그하거나 상단 바를 위로 밀면 상단 32px 풀탭으로 접힌다.
-720px 이상 1024px 미만(`fold`, Galaxy Z Fold 펼침 4:3 대응)은 접을 수 있는 좌측 304px 플로팅 패널과 풀하이트 지도를 쓰며, 패널을 접으면 상단 1줄 유동 바로 전환된다.
+720px 미만(`mobile`)은 1줄(44px) 유동 상단 바와 전체 폭 드래그 하단 시트(`peek 64px` 시작, 상세·채널 미니 접기 `98px`)를 쓰고, 지도를 드래그하거나 상단 바를 위로 밀면 상단 32px 풀탭으로 접힌다.
+720px 이상 1024px 미만(`fold`, Galaxy Z Fold·iPhone Duo 펼침 및 소형 태블릿 대응)은 중앙 힌지(50%)를 피해 좌측 상단 플로팅 검색 필(320px)과 좌측 도킹 드래그 하단 시트(`left 12px, width 320px`, `peek ↔ half ↔ full`을 `mobile`과 공유)를 쓰고, 우측 유효 지도 영역(`Focus Area`)을 기준으로 핀 포커싱(`fitBounds` 여백)과 지도 액션을 배치한다.
+바텀시트의 드래그와 탭 접기·펼치기 영역(`isSheetHeaderDragTarget`)은 상단 핸들뿐 아니라 가게 이름·주소, 채널·시리즈 헤더, 미니 요약 바, 주변 목록 헤더(`[data-sheet-header]`)까지 포함하며 내부 버튼·링크 클릭은 그대로 유지한다.
 1024px 이상(`desktop`)은 고정 408px 좌측 사이드바를 유지한다.
-태그 필터와 로그인 모달은 `mobile`에서만 아래 시트로 열고, `fold`와 `desktop`에서는 가운데 모달로 연다.
+태그 필터와 로그인 모달(`SheetModal`, 상단 핸들 탭·하향 드래그·Escape 닫기 지원), 위치 권한 안내(`Onboarding`)는 `mobile`에서는 전체 폭 하단 시트·중앙 카드로, `fold`에서는 중앙 힌지를 피해 좌측 320px 축으로, `desktop`에서는 가운데 모달로 연다.
+통합 검색(`UnifiedSearch`)도 `fold`에서는 좌상단 검색 필 자리의 좌측 320px 플로팅 패널로 열어 우측 지도 `Focus Area`를 가리지 않는다.
 앱은 라이트 테마만 쓰며, 지도 핀, 별점, 영업 중 표시 색도 `globals.css` 토큰(`--pin`, `--pin-selected`, `--star`, `--success`)에서 가져온다.
 
 Google Analytics 4는 `src/components/google-analytics.tsx`에서 측정 ID `G-P1ZJG3T51B`로 불러온다.
@@ -82,7 +84,7 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 - nearby 모드는 기본 모드다.
   지도 화면 영역(`swLat,swLng,neLat,neLng`) 안의 장소를 `GET /api/map`으로 가져온다.
   지도를 옮기면 "이 주변 검색" 버튼을 눌러야 새 영역을 불러오고, 지금 영역에 장소가 없으면 버튼 없이 바로 불러온다.
-  버튼은 데스크톱과 Fold 펼침에서는 가시 지도 아래 가운데, 모바일에서는 유동 상단 바 바로 아래에 두고 시트를 끝까지 펼치면 숨긴다.
+  버튼은 데스크톱에서는 가시 지도 아래 가운데, Fold에서는 우측 Focus Area 아래 가운데(로드뷰 창이 열려 있으면 상단 크롬 아래), 모바일에서는 유동 상단 바 바로 아래에 두고 시트를 끝까지 펼치면 숨긴다.
 - source 모드는 검색이나 "주변 소스" 레일에서 Source를 고르면 들어간다.
   화면 영역과 관계없이 그 Source의 모든 장소를 `sourceIds`로 가져와 지도를 거기에 맞추고, 지도를 옮겨도 다시 불러오지 않는다.
   목록 자리에는 채널 화면이 보인다.
@@ -127,14 +129,14 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 
 코드 위치는 다음과 같다.
 
-- `src/domain/map.ts`: 지도 모드·오버레이 타입, 패널 우선순위(`resolveActivePanel`), 태그 흐림 판정, 거리 포맷, 미리보기 spot 묶기가 있다.
-- `src/domain/layout.ts`: 3단계 뷰포트 배치 판정(`resolveLayoutMode`), 모바일 하단 시트 높이 계산(`sheetSnapHeights`), 시트·유동 상단 바 드래그 스냅 규칙이 있다.
-- `src/stores/`: `map-store`는 모드, 불러온 영역, 지도 인스턴스를, `ui-store`는 패널, 단일 `overlay`(검색/필터/로그인), 미리보기를, `filter-store`는 선택한 태그를 가진다.
+- `src/domain/map.ts`: 지도 모드·오버레이 타입, 패널 우선순위(`resolveActivePanel`), 태그 흐림 판정, 거리 계산·포맷, Google Maps 링크 생성, 미리보기 spot 묶기가 있다.
+- `src/domain/layout.ts`: 3단계 뷰포트 배치 판정(`resolveLayoutMode`), 전역 시트 정렬(`resolveOverlayPlacement`), 유효 지도 영역 여백(`resolveMapFocusPadding`), 모바일·Fold 바텀시트 높이(`sheetSnapHeights`)와 수직 드래그·스냅 규칙이 있다.
+- `src/stores/`: `map-store`는 모드, 불러온 영역, 지도 인스턴스를, `ui-store`는 `layoutMode`, 패널, 단일 `overlay`(필터/로그인), 미리보기를, `filter-store`는 선택한 태그를 가진다.
 - `src/hooks/use-map.ts`: 지도와 상세 조회, 태그 필터 selector가 있다.
   deep link와 방문 기록 연결은 `use-deep-link.ts`, 기록·URL·뒤로가기 규칙은 `src/lib/navigation-history.ts`, Google Places와 Geocoding 호출(TanStack Query 캐시 포함)은 `use-google-places.ts`에 있다.
-- `src/components/`: `map-view.tsx`는 OverlayView 핀을, `adaptive-top-bar.tsx`는 1줄 유동 상단 바를, `panels.tsx`는 검색, 장소 상세, 미리보기를 그린다.
-  `source-channel.tsx`는 채널 화면, `desktop/`, `fold/`, `mobile/`은 화면별 배치, `wf/`는 작은 공용 UI(`SheetModal`, `BrandMark` 포함)다.
-- 브랜드 아이콘은 3단 접힌 지도 심볼을 쓰며, 웹 파비콘(`src/app/icon.svg`, `favicon.ico`)과 데스크톱 사이드바 헤더(`src/components/desktop/Sidebar.tsx`)는 배경 없이 심볼만 표시한다.
+- `src/components/`: `map-view.tsx`는 OverlayView 핀을, `adaptive-top-bar.tsx`는 모바일 유동 상단 바와 Fold 좌측 검색 필을, `panels.tsx`는 검색, 장소 상세, 미리보기를 그린다.
+  `source-channel.tsx`는 채널 화면, `desktop/`은 데스크톱 사이드바, `mobile/`은 모바일·Fold 공용 바텀시트(`PeekSheet`, `MiniPanelHeader`), `wf/`는 작은 공용 UI(`SheetModal`, `BrandMark` 포함)다.
+- 브랜드 아이콘은 3단 접힌 지도 심볼을 쓰며, 웹 파비콘(`src/app/icon.svg`, `favicon.ico`)과 데스크톱 사이드바 헤더(`src/components/wf/BrandMark.tsx`)는 배경 없이 심볼만 표시한다.
   홈 화면 앱 아이콘(`src/app/apple-icon.png`, `src/app/manifest.ts`, `public/icon-192.png`, `public/icon-512.png`)은 흰 배경(`#FFFFFF`) 여백 안에 심볼을 배치한다.
 - `/dev`는 개발 환경에서만 열리는 PlaceCard 시각 확인 페이지다(`NODE_ENV === 'production'`에서는 404).
 

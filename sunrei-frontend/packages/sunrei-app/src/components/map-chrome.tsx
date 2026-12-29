@@ -40,13 +40,13 @@ export function AreaChip({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border border-line2 bg-card px-[13px] py-[7px]',
+        'inline-flex max-w-[220px] items-center gap-1.5 rounded-full border border-line2 bg-card px-[13px] py-[7px]',
         'text-[12.5px] font-bold text-foreground shadow-[0_2px_8px_rgba(0,0,0,0.08)]',
         className,
       )}
     >
-      <MapPin className="h-3.5 w-3.5 text-ink2" strokeWidth={1.6} />
-      <span className="whitespace-nowrap">{label}</span>
+      <MapPin className="h-3.5 w-3.5 shrink-0 text-ink2" strokeWidth={1.6} />
+      <span className="truncate">{label}</span>
     </div>
   );
 }

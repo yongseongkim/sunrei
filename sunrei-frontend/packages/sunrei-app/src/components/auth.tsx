@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import axios from 'axios';
 import { Loader2, LogOut } from 'lucide-react';
+import { resolveOverlayPlacement } from '@/domain/layout';
 import { config } from '@/lib/config';
 import { useAuthStore } from '@/stores/auth-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -211,25 +212,25 @@ export function LoginModal() {
   const t = useTranslations('auth');
   const open = useUiStore((s) => s.overlay === 'login');
   const setOverlay = useUiStore((s) => s.setOverlay);
-  const isMobile = useUiStore((s) => s.isMobile);
+  const placement = useUiStore((s) => resolveOverlayPlacement(s.layoutMode));
+  const isSheet = placement !== 'center';
   const close = () => {
     // A Google callback may finish after the user has already gone back.
     if (useUiStore.getState().overlay === 'login') navigateBack(() => setOverlay(null));
   };
   const { login, loading, error } = useGoogleLogin(close);
-  // 모바일 시트 모달 기준은 layoutMode === 'mobile'(< 720px)을 따른다.
   return (
     <SheetModal
       open={open}
-      isMobile={isMobile}
+      placement={placement}
       label={t('signInTitle')}
       onClose={close}
       panelClassName={cn(
         'text-center',
-        isMobile ? 'px-[22px] pb-[22px]' : 'w-full max-w-[384px] px-[26px] pb-[18px] pt-7',
+        isSheet ? 'px-[22px] pb-[22px]' : 'w-full max-w-[384px] px-[26px] pb-[18px] pt-7',
       )}
     >
-      <div className={cn(isMobile && 'mt-3')}>
+      <div className={cn(isSheet && 'mt-3')}>
         <div className="mx-auto grid h-[46px] w-[46px] place-items-center rounded-xl bg-primary">
           <span className="h-[22px] w-[22px] rounded-md bg-white/90" />
         </div>

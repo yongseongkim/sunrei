@@ -16,7 +16,6 @@ export function SourceRail() {
   const selected = useMapStore((s) => s.selectedSourceIds);
   const setSourceMode = useMapStore((s) => s.setSourceMode);
   const clearSources = useMapStore((s) => s.clearSources);
-  const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
   if (sources.length === 0) return null;
 
   return (
@@ -36,7 +35,11 @@ export function SourceRail() {
                 if (active) clearSources();
                 else {
                   setSourceMode([s.id]);
-                  setSourceFromSearch(false);
+                  useUiStore.setState((state) => ({
+                    sourceFromSearch: false,
+                    mobileSnap:
+                      state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
+                  }));
                 }
               }}
               title={s.name}

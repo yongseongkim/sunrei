@@ -24,7 +24,13 @@ import {
   type GooglePlaceInfo,
 } from '@/hooks/use-google-places';
 import { useTagLabel } from '@/lib/i18n';
-import { formatDistance, groupSpotsByPlace } from '@/domain/map';
+import {
+  distanceMeters,
+  formatDistance,
+  googleMapsDirectionsUrl,
+  googleMapsSearchUrl,
+  groupSpotsByPlace,
+} from '@/domain/map';
 import { ClosedChip, PlaceCard } from './place-card';
 import type { PlaceMentionDTO, SourceType, SunreiSpotDTO } from '@/dto';
 import { useEffect, useState } from 'react';
@@ -34,24 +40,29 @@ import { isAxiosError } from 'axios';
 export function BackPill({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
+      type="button"
       onClick={() => navigateBack(onClick)}
-      className="mb-3 inline-flex items-center gap-1 rounded-full border border-primary bg-accent-soft py-[7px] pl-2 pr-3 text-[12.5px] font-extrabold text-accent-ink"
+      className="mb-3 inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-primary bg-accent-soft py-[7px] pl-2 pr-3 text-[12.5px] font-extrabold text-accent-ink"
     >
-      <ChevronLeft className="h-3.5 w-3.5" strokeWidth={2.4} /> {children}
+      <ChevronLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
+      <span className="truncate">{children}</span>
     </button>
   );
 }
 
 /**
  * 지도를 아직 안 부른 영역으로 옮겼을 때 그 영역을 불러오는 버튼이다.
- * 모바일은 유동 상단 바 높이에 맞춰 바로 아래에 두고, Fold 펼침과 데스크톱은 가시 지도 영역 하단 가운데에 둔다.
+ * 모바일은 유동 상단 바 아래에, Fold는 우측 Focus Area 중앙(로드뷰 표시 중에는 상단 크롬 아래)에,
+ * 데스크톱은 가시 지도 하단 가운데에 둔다.
  */
 export function SearchNearbyButton({
   isFetching,
   hidden,
+  avoidBottomOverlay = false,
 }: {
   isFetching: boolean;
   hidden?: boolean;
+  avoidBottomOverlay?: boolean;
 }) {
   const t = useTranslations('list');
   const pendingArea = useMapStore((s) => s.pendingArea);
@@ -60,7 +71,6 @@ export function SearchNearbyButton({
   const videoPreview = useUiStore((s) => s.videoPreview);
   const layoutMode = useUiStore((s) => s.layoutMode);
   const topBarCollapsed = useUiStore((s) => s.topBarCollapsed);
-  const foldPanelOpen = useUiStore((s) => s.foldPanelOpen);
   // source 모드와 미리보기는 화면 영역과 관계없이 장소를 보여 주므로 버튼을 띄우지 않는다.
   if (mode !== 'nearby' || videoPreview || hidden) return null;
 
@@ -73,8 +83,11 @@ export function SearchNearbyButton({
           'left-1/2 -translate-x-1/2 transition-[top] duration-200 ease-out',
           topBarCollapsed ? 'top-[42px]' : 'top-[74px]',
         )
-      : layoutMode === 'fold' && foldPanelOpen
-        ? 'bottom-6 left-[calc(50%+158px)] -translate-x-1/2'
+      : layoutMode === 'fold'
+        ? cn(
+            'left-[calc(50%+166px)] -translate-x-1/2',
+            avoidBottomOverlay ? 'top-16' : 'bottom-6',
+          )
         : 'bottom-7 left-1/2 -translate-x-1/2';
 
   return (
@@ -157,6 +170,7 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
   const setActivePlace = useUiStore((s) => s.setActivePlace);
   const enterPreview = useUiStore((s) => s.enterVideoPreview);
   const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
+  const isFold = useUiStore((s) => s.layoutMode === 'fold');
 
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q), 250);
@@ -183,11 +197,26 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
     (data?.sunreis.length ?? 0) +
     gPredictions.length;
 
-  return (
-    <div className="absolute inset-0 z-50 flex flex-col bg-card">
-      {/* 누른 검색 pill이 그대로 입력창이 되도록 같은 모양을 쓰고, 넓은 화면에서는 가운데 640px로 읽기 쉽게 둔다. */}
+  const searchPanel = (
+    <div
+      onClick={(e) => e.stopPropagation()}
+      className={cn(
+        'flex flex-col bg-card',
+        isFold
+          ? 'absolute bottom-3 left-3 top-3 w-[320px] overflow-hidden rounded-2xl border border-line2 shadow-[0_8px_28px_rgba(26,24,22,0.16)]'
+          : 'h-full w-full',
+      )}
+    >
+      {/* Fold에서는 좌상단 320px 검색 필 자리에서 바로 열려 중앙 힌지를 침범하지 않고, 데스크톱에서는 가운데 640px로 읽기 쉽게 둔다. */}
       <div>
-        <div className="mx-auto flex w-full max-w-[640px] items-center gap-2.5 px-[14px] pt-2 lg:px-6 lg:pt-7">
+        <div
+          className={cn(
+            'flex w-full items-center gap-2',
+            isFold
+              ? 'border-b border-line px-2.5 py-2'
+              : 'mx-auto max-w-[640px] gap-2.5 px-[14px] pt-2 lg:px-6 lg:pt-7',
+          )}
+        >
           <label className="flex h-[42px] min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line2 bg-card px-[15px]">
             <Search className="h-[15px] w-[15px] shrink-0 text-ink3" />
             <input
@@ -208,7 +237,13 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </div>
-      <div data-navigation-scroll="search-results" className="mx-auto w-full max-w-[640px] flex-1 overflow-auto px-[14px] pb-4 lg:px-6">
+      <div
+        data-navigation-scroll="search-results"
+        className={cn(
+          'w-full flex-1 overflow-auto pb-4',
+          isFold ? 'px-3' : 'mx-auto max-w-[640px] px-[14px] lg:px-6',
+        )}
+      >
         {isFetching && (
           <div className="mt-[18px] flex justify-center">
             <Loader2 className="h-5 w-5 animate-spin text-ink3" />
@@ -259,7 +294,6 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
                       videoPreview: null,
                       mobileSnap:
                         state.mobileSnap === 'peek' ? 'half' : state.mobileSnap,
-                      foldPanelOpen: true,
                     }));
                     setSourceFromSearch(true);
                     onClose();
@@ -290,6 +324,20 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
       </div>
     </div>
   );
+
+  if (isFold) {
+    return (
+      <div
+        data-testid="fold-search-overlay"
+        className="absolute inset-0 z-50 bg-black/15"
+        onClick={() => navigateBack(onClose)}
+      >
+        {searchPanel}
+      </div>
+    );
+  }
+
+  return <div className="absolute inset-0 z-50">{searchPanel}</div>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -365,6 +413,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
   const tagLabel = useTagLabel();
   const mapCenter = useMapStore((s) => s.mapCenter);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
+  const isSheetLayout = useUiStore((s) => s.layoutMode !== 'desktop');
   const { data, isLoading, isFetching, error, refetch } = usePlaceDetail(placeId);
   const info = useGooglePlaceDetails(data?.place.googleMapsId ?? null);
 
@@ -372,7 +421,13 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
     const notFound = isAxiosError(error) && error.response?.status === 404;
     return (
       <div className="flex flex-1 flex-col overflow-hidden">
-        <div className="border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]">
+        <div
+          data-sheet-header
+          className={cn(
+            'border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]',
+            isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+          )}
+        >
           <BackPill onClick={() => setActivePlace(null)}>{nav('back')}</BackPill>
         </div>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
@@ -407,37 +462,40 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
     ? distanceMeters(mapCenter, { lat: place.latitude, lng: place.longitude })
     : null;
   const sourceCount = new Set(mentions.map((m) => m.source.id)).size;
-  const mapsView = place.googleMapsId
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.name)}&query_place_id=${place.googleMapsId}`
-    : `https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}`;
-  const mapsDir = `https://www.google.com/maps/dir/?api=1&destination=${place.latitude},${place.longitude}${
-    place.googleMapsId ? `&destination_place_id=${place.googleMapsId}` : ''
-  }`;
+  const mapsView = googleMapsSearchUrl(place);
+  const mapsDir = googleMapsDirectionsUrl(place);
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
       <div className="border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]">
-        <BackPill onClick={() => setActivePlace(null)}>{nav('back')}</BackPill>
+        <div
+          data-sheet-header
+          className={cn(
+            isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+          )}
+        >
+          <BackPill onClick={() => setActivePlace(null)}>{nav('back')}</BackPill>
 
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1 truncate text-[20px] font-extrabold tracking-tight text-foreground">
-            {place.name}
-          </span>
-          {place.isClosed && <ClosedChip label={t('closed')} />}
-          {tag && (
-            <span className="shrink-0 rounded-full bg-bg2 px-[10px] py-[3px] text-[10.5px] font-bold text-ink2">
-              {tagLabel(tag)}
+          <div className="flex items-center gap-2">
+            <span className="min-w-0 flex-1 truncate text-[20px] font-extrabold tracking-tight text-foreground">
+              {place.name}
             </span>
-          )}
-        </div>
-        <div className="mt-2 flex items-center gap-2 pl-0.5">
-          {dist != null && (
-            <>
-              <span className="text-[12px] font-extrabold text-accent-ink">{formatDistance(dist)}</span>
-              <span className="h-[3px] w-[3px] rounded-full bg-line2" />
-            </>
-          )}
-          {place.address && <span className="min-w-0 truncate text-[12px] text-ink2">{place.address}</span>}
+            {place.isClosed && <ClosedChip label={t('closed')} />}
+            {tag && (
+              <span className="shrink-0 rounded-full bg-bg2 px-[10px] py-[3px] text-[10.5px] font-bold text-ink2">
+                {tagLabel(tag)}
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex items-center gap-2 pl-0.5">
+            {dist != null && (
+              <>
+                <span className="text-[12px] font-extrabold text-accent-ink">{formatDistance(dist)}</span>
+                <span className="h-[3px] w-[3px] rounded-full bg-line2" />
+              </>
+            )}
+            {place.address && <span className="min-w-0 truncate text-[12px] text-ink2">{place.address}</span>}
+          </div>
         </div>
 
         <div className="mt-3.5 flex gap-2.5">
@@ -572,7 +630,7 @@ function MentionMediaRow({
   const roadview = useTranslations('streetView');
   const selected = useUiStore((state) => state.activeSpotId);
   const opened = useUiStore((state) => state.streetViewOpen);
-  const isMobile = useUiStore((state) => state.isMobile);
+  const isMobile = useUiStore((state) => state.layoutMode === 'mobile');
   const selectSpot = useUiStore((state) => state.selectSpot);
   const closeStreetView = useUiStore((state) => state.closeStreetView);
 
@@ -843,17 +901,6 @@ function GoogleGlyph() {
   );
 }
 
-function distanceMeters(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
-  const s =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(s));
-}
-
 /**
  * Sunrei 미리보기 패널이며, 채널 화면에서 Sunrei를 고르거나 검색에서 영상을 고르면 열린다.
  * 목록은 홈과 같은 PlaceCard를 이 Sunrei의 장소로만 채우고, 지도는 MapView의 previewSpots로 같은 장소를 보여 준다.
@@ -867,6 +914,7 @@ export function VideoPreviewPanel() {
   const videoPreview = useUiStore((s) => s.videoPreview);
   const exit = useUiStore((s) => s.exitVideoPreview);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
+  const isSheetLayout = useUiStore((s) => s.layoutMode !== 'desktop');
   const { data, isLoading } = useSunreiDetail(videoPreview?.sunreiId ?? null);
   if (!videoPreview) return null;
   const sunrei = data?.sunrei;
@@ -877,7 +925,13 @@ export function VideoPreviewPanel() {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]">
+      <div
+        data-sheet-header
+        className={cn(
+          'border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]',
+          isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+        )}
+      >
         <BackPill onClick={exit}>{backLabel}</BackPill>
         <div className="flex items-center gap-2.5 rounded-xl border border-primary bg-accent-soft px-3 py-2.5">
           <Avatar label={sunrei?.source.name ?? '?'} src={sourceAvatarUrl(sunrei?.source, 26)} size={26} />

@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import type { MapFocusPadding } from '@/domain/layout';
 import type { Bounds, LatLng, MapMode } from '@/domain/map';
 
 export const SEOUL: LatLng = { lat: 37.5665, lng: 126.978 };
@@ -33,7 +34,10 @@ interface MapState {
   clearSources: () => void;
   // commitOnIdle은 검색에서 위치를 고른 경우처럼 도착한 영역을 버튼 없이 바로 불러올 때 켠다.
   panTo: (c: LatLng, zoom?: number, commitOnIdle?: boolean) => void;
-  fitToPoints: (points: LatLng[], maxZoom?: number) => void;
+  fitToPoints: (
+    points: LatLng[],
+    options?: { maxZoom?: number; padding?: number | MapFocusPadding },
+  ) => void;
 }
 
 export const useMapStore = create<MapState>((set, get) => {
@@ -136,17 +140,26 @@ export const useMapStore = create<MapState>((set, get) => {
       set({ mapCenter: c, zoom: zoom ?? get().zoom, commitNextIdle: commitOnIdle });
     },
 
-    fitToPoints: (points, maxZoom = 16) => {
+    fitToPoints: (points, options) => {
       const map = get().map;
       if (!map || points.length === 0) return;
+      const maxZoom = options?.maxZoom ?? 16;
+      const padding = options?.padding ?? 64;
       if (points.length === 1) {
         map.panTo(points[0]);
         map.setZoom(15);
+        if (typeof padding === 'object') {
+          const offsetX = Math.round((padding.left - padding.right) / 2);
+          const offsetY = Math.round((padding.top - padding.bottom) / 2);
+          if (offsetX !== 0 || offsetY !== 0) {
+            map.panBy(-offsetX, -offsetY);
+          }
+        }
         return;
       }
       const bounds = new google.maps.LatLngBounds();
       points.forEach((p) => bounds.extend(p));
-      map.fitBounds(bounds, 64);
+      map.fitBounds(bounds, padding);
       google.maps.event.addListenerOnce(map, 'idle', () => {
         if ((map.getZoom() ?? 0) > maxZoom) map.setZoom(maxZoom);
       });
