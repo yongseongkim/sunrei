@@ -20,3 +20,12 @@ export function linkKind(url: string): LinkKind {
   if (on("instagram.com")) return "instagram"
   return "web"
 }
+
+/**
+ * React useId()가 포함하는 특수 구분자(«», :)를 제거해
+ * 모든 브라우저의 SVG url(#...) 참조에서 안전한 ASCII 식별자를 만든다.
+ */
+export function sanitizeSvgId(rawId: string, prefix = "brand"): string {
+  const cleaned = rawId.replace(/[^a-zA-Z0-9_-]/g, "")
+  return cleaned ? `${prefix}-${cleaned}` : prefix
+}

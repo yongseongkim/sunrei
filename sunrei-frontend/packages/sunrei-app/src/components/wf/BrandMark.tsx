@@ -1,9 +1,9 @@
 import { useId } from 'react';
-import { cn } from '@/lib/utils';
+import { cn, sanitizeSvgId } from '@/lib/utils';
 
 /** Sunrei 3단 접힌 지도 브랜드 심볼이다. 인스턴스마다 고유 ID를 써서 SVG gradient·mask 충돌을 막는다. */
 export function BrandMark({ className }: { className?: string }) {
-  const uid = useId();
+  const uid = sanitizeSvgId(useId());
   const p1 = `${uid}-p1`;
   const p2 = `${uid}-p2`;
   const p3 = `${uid}-p3`;

@@ -403,3 +403,44 @@ test('Back preserves a pending camera update for Forward without creating a new 
   assert.equal(h.win.history.length, 2);
   h.controller.dispose();
 });
+
+test('deep links lift mobileSnap from peek to half for panels while preserving nearby peek and explicit reloads', async () => {
+  const peekInitial = () => ({ ...initial(), mobileSnap: 'peek' });
+
+  assert.equal(
+    navigationFromUrl(new URL('https://sunrei.test/'), peekInitial()).mobileSnap,
+    'peek',
+  );
+  for (const query of [
+    'place=p1',
+    'sunrei=v1',
+    'sourceIds=s1',
+    'place=p1&spot=s1&view=streetview',
+  ]) {
+    const parsed = navigationFromUrl(new URL(`https://sunrei.test/?${query}`), peekInitial());
+    assert.equal(parsed.mobileSnap, 'half', `expected half for ?${query}`);
+  }
+
+  // If the user explicitly collapsed a detail panel to peek and reloads, history state keeps peek.
+  const win = browser('https://sunrei.test/?place=p1');
+  let current = peekInitial();
+  const c1 = createNavigationHistory({
+    browser: win,
+    read: () => copy(current),
+    restore(snapshot) { current = copy(snapshot); },
+  });
+  assert.equal(current.mobileSnap, 'half');
+  current = { ...current, mobileSnap: 'peek' };
+  c1.schedule();
+  await tick();
+  c1.dispose();
+
+  let reloaded = peekInitial();
+  const c2 = createNavigationHistory({
+    browser: win,
+    read: () => copy(reloaded),
+    restore(snapshot) { reloaded = copy(snapshot); },
+  });
+  assert.equal(reloaded.mobileSnap, 'peek');
+  c2.dispose();
+});

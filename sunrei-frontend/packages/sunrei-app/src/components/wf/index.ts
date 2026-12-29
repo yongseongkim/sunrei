@@ -1,4 +1,5 @@
 export { Avatar } from './Avatar';
+export { BrandMark } from './BrandMark';
 export { SearchPill } from './SearchPill';
 export { Handle } from './Handle';
 export { SheetModal } from './SheetModal';
