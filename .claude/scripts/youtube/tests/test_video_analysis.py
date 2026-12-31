@@ -26,6 +26,17 @@ class VendoredSkillTests(unittest.TestCase):
             for rel in ("references/profiles.md", "scripts/contact_sheet.py", "scripts/verify_markdown.py"):
                 self.assertTrue((skill / rel).is_file(), f"Missing vendored asset: {rel}")
 
+    def test_vendored_skill_includes_v1_1_1_guidance(self):
+        with patch.dict(os.environ, {PLUGIN_ENV: ""}):
+            skill = skill_directory()
+            skill_md = (skill / "SKILL.md").read_text(encoding="utf-8")
+            collection_md = (skill / "references/collection.md").read_text(encoding="utf-8")
+            self.assertIn("speaker-unresolved", skill_md)
+            self.assertIn("Tag a fact `frame` only at a time whose image you opened", skill_md)
+            self.assertIn("youtube:player_client=mweb", collection_md)
+            self.assertIn("mlx-community/whisper-large-v3-turbo", collection_md)
+            self.assertIn("Proof of Origin", collection_md)
+
     def test_override_accepts_plugin_root_or_skill_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory).resolve() / "video-analysis"

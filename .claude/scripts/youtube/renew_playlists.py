@@ -247,10 +247,21 @@ def vision_ocr_languages(languages):
     return [VISION_LANG_MAP.get(str(lang).strip().lower(), str(lang).strip()) for lang in languages if str(lang).strip()]
 
 
-def yt_dlp_command(output_template, video_url):
+def is_yt_dlp_bot_challenge(output):
+    return "sign in to confirm you're not a bot" in output.lower()
+
+
+def yt_dlp_mweb_args():
+    args = ["--extractor-args", "youtube:player_client=mweb"]
+    if not shutil.which("deno") and shutil.which("node"):
+        args += ["--js-runtimes", "node"]
+    return args
+
+
+def yt_dlp_command(output_template, video_url, *, mweb_fallback=False):
     env = child_environment()
-    base = ["yt-dlp"] if shutil.which("yt-dlp") else command_uv("--with", "yt-dlp", "yt-dlp")
-    extra = []
+    base = ["yt-dlp"] if shutil.which("yt-dlp") else command_uv("--with", "yt-dlp[default]", "yt-dlp")
+    extra = yt_dlp_mweb_args() if mweb_fallback else []
     if env.get("SUNREI_YT_COOKIES"):
         extra += ["--cookies", env["SUNREI_YT_COOKIES"]]
     elif env.get("SUNREI_YT_BROWSER"):
@@ -271,14 +282,23 @@ def yt_dlp_command(output_template, video_url):
 def download_video_media(run_dir, video_url, timeout=1800):
     source_dir = run_dir / "source"
     source_dir.mkdir(parents=True, exist_ok=True)
-    command = yt_dlp_command(source_dir / "%(id)s.%(ext)s", video_url)
+    template = source_dir / "%(id)s.%(ext)s"
+    env = child_environment()
     result = subprocess.run(
-        command,
+        yt_dlp_command(template, video_url),
         text=True,
         capture_output=True,
-        env=child_environment(),
+        env=env,
         timeout=timeout,
     )
+    if result.returncode != 0 and is_yt_dlp_bot_challenge(f"{result.stderr}\n{result.stdout}"):
+        result = subprocess.run(
+            yt_dlp_command(template, video_url, mweb_fallback=True),
+            text=True,
+            capture_output=True,
+            env=env,
+            timeout=timeout,
+        )
     if result.returncode != 0:
         details = result.stderr.strip() or result.stdout.strip()
         raise RuntimeError(f"yt-dlp media download failed ({result.returncode}): {details[-2000:]}")

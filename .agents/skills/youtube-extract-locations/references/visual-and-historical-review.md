@@ -23,10 +23,20 @@ excerpt. When a logo or a chain sign recurs, compare the entrance, menu, or
 address with adjacent frames before identifying the premises.
 
 If image review is available, inspect the actual frames together with timed
-speech and OCR. Record visible details separately from inferred premises or
-branch identity. A visible brand does not establish which facility was filmed.
-Do not use a text-only model's imagined image description as an observation.
-See the [worked cases](../examples/place-resolution.md) for branch decisions.
+speech and OCR. Tag an observation `frame` only at a timestamp whose extracted
+frame or crop image you actually opened; text read solely from `ocr.jsonl` or
+`onscreen_text.json` keeps the `OCR` tag. Record visible details separately
+from inferred premises or branch identity. A visible brand does not establish
+which facility was filmed. Do not use a text-only model's imagined image
+description as an observation. See the
+[worked cases](../examples/place-resolution.md) for branch decisions.
+
+When handwriting or low-resolution media (such as a 360p
+`youtube:player_client=mweb` fallback stream) makes OCR vary across samples of
+an unchanged screen, search OCR events in `evidence_timeline.json` for target
+names or numbers first, treat hits as candidates, and open frames at those
+timestamps to confirm. Mark small signs or lower-third details on 360p fallback
+frames as low-resolution evidence when unreadable.
 
 Save the finding and reuse it rather than resending unchanged images. Add
 images only when a specific missing view could resolve the question; keep

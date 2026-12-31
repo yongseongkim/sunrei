@@ -34,6 +34,7 @@ Check `sources` for missing, empty, failed, or duplicate tracks.
 For long timelines, read the relevant time windows in batches.
 In working notes, group consecutive samples with identical OCR text in the same position.
 Cite their original event indices and sample times.
+When OCR reads an unchanged screen differently in every sample, as with handwriting or low-resolution media, search OCR for the names and numbers you need and inspect frames at those times (see [collection](references/collection.md#existing-inputs)).
 Keep gaps and layout changes visible.
 `durationSeconds` is the latest end time among the text events, or zero when there are none.
 Compare it with the media duration and inspect gaps when the answer depends on silent action.
@@ -51,6 +52,7 @@ Before synthesizing, record source context and a continuous chronological fact l
   Use `null` for an unknown scene time, including description-only mentions.
   Comment posting dates are separate from playback time.
   Reserve zero for evidence at the start.
+- When several people speak and the tracks carry no speaker labels, attribute a statement to a person only when the speech or a frame shows who said it; otherwise record it as speaker-unresolved.
 - Compare OCR `boundingBox` values across frames.
   Changing text in a stable area that follows speech suggests embedded captions.
   Reassess when the layout changes.
@@ -87,6 +89,7 @@ Open the images with an image viewer.
 Compare adjacent frames for motion, sample closer around fast changes, and zoom at source resolution for small labels.
 Even a static shot can contain a UI change.
 Fold verified observations back into the timeline fact log, cite the actual frame time from `frames.json` or `sheets.json`, and preserve signs, decimals, and units.
+Tag a fact `frame` only at a time whose image you opened; text read only from OCR keeps the `OCR` tag.
 Distinguish what you saw from what you inferred.
 Mark anything unreadable or unavailable as unverified.
 

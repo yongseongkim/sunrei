@@ -147,6 +147,58 @@ class CollectionHardeningTests(unittest.TestCase):
                 evidence = renew_playlists.collect_evidence(run_dir, metadata, config)
             self.assertTrue(renew_playlists.is_members_only(evidence))
 
+    def test_download_video_media_falls_back_to_mweb_on_bot_challenge_and_uses_yt_dlp_default(self):
+        with patch.object(renew_playlists.shutil, "which", return_value=None):
+            cmd = renew_playlists.yt_dlp_command(Path("/tmp/%(id)s.%(ext)s"), "https://www.youtube.com/watch?v=abc")
+            self.assertIn("yt-dlp[default]", cmd)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "bot1"
+            run_dir.mkdir()
+            calls = []
+
+            def fake_which(binary):
+                return {"yt-dlp": "/usr/local/bin/yt-dlp", "deno": None, "node": "/usr/local/bin/node"}.get(binary)
+
+            def fake_run(command, **kwargs):
+                calls.append(command)
+                if len(calls) == 1:
+                    return renew_playlists.subprocess.CompletedProcess(
+                        command,
+                        1,
+                        stdout="",
+                        stderr="ERROR: [youtube] bot1: Sign in to confirm you're not a bot",
+                    )
+                media = run_dir / "source" / "bot1.mp4"
+                media.write_bytes(b"mweb-360p")
+                return renew_playlists.subprocess.CompletedProcess(command, 0, stdout=f"{media}\n", stderr="")
+
+            with patch.object(renew_playlists.shutil, "which", side_effect=fake_which), \
+                 patch.object(renew_playlists.subprocess, "run", side_effect=fake_run):
+                downloaded = renew_playlists.download_video_media(run_dir, "https://www.youtube.com/watch?v=bot1")
+
+            self.assertTrue(downloaded.is_file())
+            self.assertEqual(len(calls), 2)
+            self.assertIn("youtube:player_client=mweb", calls[1])
+            self.assertIn("node", calls[1])
+
+            member_calls = []
+
+            def fake_member_run(command, **kwargs):
+                member_calls.append(command)
+                return renew_playlists.subprocess.CompletedProcess(
+                    command,
+                    1,
+                    stdout="",
+                    stderr="ERROR: Join this channel to get access to members-only content",
+                )
+
+            with patch.object(renew_playlists.shutil, "which", side_effect=fake_which), \
+                 patch.object(renew_playlists.subprocess, "run", side_effect=fake_member_run):
+                with self.assertRaisesRegex(RuntimeError, "members-only"):
+                    renew_playlists.download_video_media(Path(tmp) / "mem2", "https://www.youtube.com/watch?v=mem2")
+            self.assertEqual(len(member_calls), 1)
+
     def test_geocode_extracts_cids_filters_non_venues_and_selects_exact_match(self):
         self.assertEqual(
             geocode.extract_maps_cid("https://maps.google.com/?cid=13314279423838443769&g_mp=abc"),
