@@ -46,7 +46,7 @@ export function FiltersPanel({ places }: { places: PlaceCardDTO[] }) {
           : undefined
       }
     >
-      <div className={cn('flex max-h-[80vh] flex-col', isSheet ? 'px-[18px] pb-[22px] pt-1' : 'p-[22px]')}>
+      <div className={cn('flex max-h-[80vh] flex-col', isSheet ? 'px-4 pb-5 pt-1' : 'p-5')}>
         <div className="flex items-center">
           <span className="text-[16px] font-extrabold">{t('title')}</span>
           <button onClick={close} aria-label={nav('close')} className="ml-auto text-ink2 hover:text-foreground">
@@ -57,7 +57,7 @@ export function FiltersPanel({ places }: { places: PlaceCardDTO[] }) {
           {tags.length === 0 ? (
             <p className="py-6 text-center text-sm text-ink3">—</p>
           ) : (
-            <div className="flex flex-wrap gap-[7px]">
+            <div className="flex flex-wrap gap-2">
               {tags.map((tag) => {
                 const on = activeTagIds.includes(tag.id);
                 return (
@@ -65,7 +65,7 @@ export function FiltersPanel({ places }: { places: PlaceCardDTO[] }) {
                     key={tag.id}
                     onClick={() => toggleTag(tag.id)}
                     className={cn(
-                      'rounded-xl border px-[13px] py-1.5 text-left transition-colors',
+                      'rounded-[10px] border px-3 py-1.5 text-left transition-colors',
                       on
                         ? 'bg-primary text-primary-foreground border-primary'
                         : 'bg-card border-line hover:bg-accent-soft',

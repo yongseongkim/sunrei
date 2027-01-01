@@ -17,13 +17,13 @@ export function PlaceCardSkeleton() {
     />
   );
   return (
-    <div className="rounded-xl border border-line bg-card p-[13px]">
+    <div className="rounded-xl border border-line bg-card p-3">
       <div className="flex gap-2">
         {bar('46%', 13)}
         <span className="ml-auto">{bar(36)}</span>
       </div>
       <div className="mt-3">{bar('30%', 8)}</div>
-      <div className="mt-2.5 flex gap-[9px]">
+      <div className="mt-2.5 flex gap-2">
         <span className="h-[22px] w-[22px] shrink-0 animate-pulse rounded-full bg-bg2" />
         <div className="flex-1">
           {bar('55%')}
@@ -46,7 +46,7 @@ function PlaceTake({
   const t = useTranslations('streetView');
   const select = useUiStore((state) => state.selectSpot);
   return (
-    <div className="flex items-start gap-[9px] border-t border-line py-2">
+    <div className="flex items-start gap-2 border-t border-line py-2">
       <button
         type="button"
         aria-label={`${t('select')} · ${mention.source.name}`}
@@ -73,7 +73,7 @@ function PlaceTake({
           )}
         </div>
         {mention.context && (
-          <div className="mt-[3px] text-[12px] leading-relaxed text-ink2 line-clamp-2">
+          <div className="mt-1 text-[12px] leading-relaxed text-ink2 line-clamp-2">
             {mention.context}
           </div>
         )}
@@ -115,7 +115,7 @@ function SeriesTakeRow({
         )}
       </button>
       {take.context && (
-        <div className="mt-[3px] text-[12px] leading-relaxed text-ink2 line-clamp-2">
+        <div className="mt-1 text-[12px] leading-relaxed text-ink2 line-clamp-2">
           {take.context}
         </div>
       )}
@@ -156,7 +156,7 @@ export function PlaceCard({
   return (
     <div
       onClick={onClick}
-      className="cursor-pointer rounded-xl border border-line bg-card px-[13px] py-[11px] transition-colors hover:border-ink3/40"
+      className="cursor-pointer rounded-xl border border-line bg-card p-3 transition-colors hover:border-ink3/40"
     >
       <div className="flex items-center gap-2">
         <span className="flex-1 min-w-0 truncate text-[14px] font-extrabold text-foreground">
@@ -164,7 +164,7 @@ export function PlaceCard({
         </span>
         {card.place.isClosed && <ClosedChip label={t('closed')} />}
         {tag && (
-          <span className="shrink-0 rounded-full bg-bg2 px-[9px] py-0.5 text-[10.5px] font-bold text-ink2">
+          <span className="shrink-0 rounded-full bg-bg2 px-2 py-0.5 text-[10.5px] font-bold text-ink2">
             {tagLabel(tag)}
           </span>
         )}
@@ -176,7 +176,7 @@ export function PlaceCard({
       </div>
 
       {mentions.length > 0 && (
-        <div className="mt-[9px] text-[10px] font-extrabold uppercase tracking-wide text-accent-ink">
+        <div className="mt-2 text-[10.5px] font-extrabold text-accent-ink">
           {eyebrow}
         </div>
       )}
@@ -198,7 +198,7 @@ export function PlaceCard({
       </div>
 
       {!seriesTakes && otherSources > 0 && (
-        <div className="mt-2 flex items-center gap-1.5 border-t border-line pt-[9px] text-[11.5px] font-bold text-accent-ink">
+        <div className="mt-2 flex items-center gap-1.5 border-t border-line pt-2 text-[11.5px] font-bold text-accent-ink">
           {t('andOtherSources', { count: otherSources })}
           <ChevronRight className="h-3 w-3" strokeWidth={2.4} />
         </div>
@@ -210,7 +210,7 @@ export function PlaceCard({
 /** 폐업한 장소도 방송 기록이라 지도에 남기고, 찾아가기 전에 알 수 있게 표시한다. */
 export function ClosedChip({ label }: { label: string }) {
   return (
-    <span className="shrink-0 rounded-full border border-line2 px-[9px] py-0.5 text-[10.5px] font-extrabold text-ink3">
+    <span className="shrink-0 rounded-full border border-line2 px-2 py-0.5 text-[10.5px] font-extrabold text-ink3">
       {label}
     </span>
   );

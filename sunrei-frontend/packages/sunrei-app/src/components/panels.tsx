@@ -95,7 +95,7 @@ export function SearchNearbyButton({
       <button
         onClick={commit}
         disabled={finding}
-        className="inline-flex items-center gap-[7px] whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-[12.5px] font-extrabold text-primary-foreground shadow-[0_4px_12px_oklch(0.66_0.13_264/0.3)] disabled:opacity-90"
+        className="inline-flex items-center gap-2 whitespace-nowrap rounded-full bg-primary px-4 py-2 text-[12.5px] font-extrabold text-primary-foreground shadow-[0_4px_12px_oklch(0.66_0.13_264/0.3)] disabled:opacity-90"
       >
         {finding ? (
           <>
@@ -213,11 +213,11 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
           className={cn(
             'flex w-full items-center gap-2',
             isFold
-              ? 'border-b border-line px-2.5 py-2'
-              : 'mx-auto max-w-[640px] gap-2.5 px-[14px] pt-2 lg:px-6 lg:pt-7',
+              ? 'border-b border-line px-3 py-2'
+              : 'mx-auto max-w-[640px] gap-2 px-4 pt-2 lg:px-6 lg:pt-7',
           )}
         >
-          <label className="flex h-[42px] min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line2 bg-card px-[15px]">
+          <label className="flex h-[42px] min-w-0 flex-1 items-center gap-2.5 rounded-full border border-line2 bg-card px-4">
             <Search className="h-[15px] w-[15px] shrink-0 text-ink3" />
             <input
               autoFocus
@@ -241,7 +241,7 @@ export function UnifiedSearch({ onClose }: { onClose: () => void }) {
         data-navigation-scroll="search-results"
         className={cn(
           'w-full flex-1 overflow-auto pb-4',
-          isFold ? 'px-3' : 'mx-auto max-w-[640px] px-[14px] lg:px-6',
+          isFold ? 'px-3' : 'mx-auto max-w-[640px] px-4 lg:px-6',
         )}
       >
         {isFetching && (
@@ -344,8 +344,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   const arr = Array.isArray(children) ? children.flat() : [children];
   if (!arr.filter(Boolean).length) return null;
   return (
-    <div className="mt-[18px]">
-      <h3 className="mb-0.5 text-[11px] font-extrabold uppercase tracking-wide text-ink3">{title}</h3>
+    <div className="mt-4">
+      <h3 className="mb-1 text-[12px] font-extrabold text-ink2">{title}</h3>
       <div>{children}</div>
     </div>
   );
@@ -424,7 +424,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
         <div
           data-sheet-header
           className={cn(
-            'border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]',
+            'border-b border-line px-4 pb-4 pt-2 lg:pt-4',
             isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
           )}
         >
@@ -467,7 +467,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]">
+      <div className="border-b border-line px-4 pb-4 pt-2 lg:pt-4">
         <div
           data-sheet-header
           className={cn(
@@ -487,7 +487,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
               </span>
             )}
           </div>
-          <div className="mt-2 flex items-center gap-2 pl-0.5">
+          <div className="mt-2 flex items-center gap-2">
             {dist != null && (
               <>
                 <span className="text-[12px] font-extrabold text-accent-ink">{formatDistance(dist)}</span>
@@ -498,7 +498,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
           </div>
         </div>
 
-        <div className="mt-3.5 flex gap-2.5">
+        <div className="mt-3 flex gap-2">
           <a
             href={mapsDir}
             target="_blank"
@@ -519,11 +519,11 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
         </div>
       </div>
 
-      <div data-navigation-scroll={`place-detail:${encodeURIComponent(placeId)}`} className="flex-1 overflow-auto px-4 pb-4 pt-3.5">
+      <div data-navigation-scroll={`place-detail:${encodeURIComponent(placeId)}`} className="flex-1 overflow-auto px-4 py-4">
         {info && <GoogleInfoCard info={info} />}
 
         <div className="mt-4 flex items-baseline gap-2">
-          <span className="text-[11px] font-extrabold uppercase tracking-wide text-foreground">
+          <span className="text-[12px] font-extrabold text-foreground">
             {t('introducedBy')}
           </span>
           {sourceCount > 0 && (
@@ -545,7 +545,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
 function TypeBadge({ type }: { type: SourceType }) {
   const typeT = useTranslations('sourceType');
   return (
-    <span className="shrink-0 rounded bg-bg2 px-1.5 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wide text-ink3">
+    <span className="shrink-0 rounded bg-bg2 px-1.5 py-0.5 text-[10px] font-bold text-ink2">
       {typeT(type)}
     </span>
   );
@@ -601,7 +601,7 @@ function PDMention({
             )}
           </div>
         )}
-        <div className="divide-y divide-line overflow-hidden rounded-[11px] border border-line bg-card">
+        <div className="divide-y divide-line overflow-hidden rounded-[10px] border border-line bg-card">
           {items.map((item) => (
             <MentionMediaRow
               key={item.id}
@@ -822,7 +822,7 @@ function GoogleInfoCard({ info }: { info: GooglePlaceInfo }) {
     <div className="rounded-xl border border-line bg-background p-3">
       <div className="mb-2.5 flex items-center gap-1.5">
         <GoogleGlyph />
-        <span className="text-[10.5px] font-extrabold uppercase tracking-wide text-ink2">
+        <span className="text-[11.5px] font-extrabold text-ink2">
           {t('googleInfo')}
         </span>
       </div>
@@ -956,9 +956,9 @@ export function VideoPreviewPanel() {
           <Loader2 className="h-5 w-5 animate-spin text-ink3" />
         </div>
       ) : (
-        <div data-navigation-scroll={`video-places:${encodeURIComponent(videoPreview.sunreiId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-[15px]">
-          <div className="mb-[11px] flex items-baseline gap-2">
-            <span className="text-[11px] font-extrabold uppercase tracking-wide text-foreground">{listT('places')}</span>
+        <div data-navigation-scroll={`video-places:${encodeURIComponent(videoPreview.sunreiId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-4">
+          <div className="mb-3 flex items-baseline gap-2">
+            <span className="text-[12px] font-extrabold text-foreground">{listT('places')}</span>
             <span className="text-[11.5px] font-extrabold text-accent-ink">{cards.length}</span>
             <span className="ml-auto text-[11px] font-semibold text-ink3">{sourceT('seriesPlacesSub')}</span>
           </div>
