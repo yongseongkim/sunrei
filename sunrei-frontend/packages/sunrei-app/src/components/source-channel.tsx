@@ -46,7 +46,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
-      <div className="border-b border-line px-4 pb-[14px] pt-2 lg:pt-[15px]">
+      <div className="border-b border-line px-4 pb-4 pt-2 lg:pt-4">
         <div
           data-sheet-header
           className={cn(
@@ -76,7 +76,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
             href={source.externalUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-2.5 inline-flex h-8 items-center gap-1.5 rounded-full border border-line2 bg-card px-[13px] text-[12.5px] font-bold text-foreground hover:border-ink3"
+            className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-line2 bg-card px-3 text-[12.5px] font-bold text-foreground hover:border-ink3"
           >
             {/* 라벨 끝의 "↗"가 외부 링크 표시라 아이콘은 YouTube 재생 표시만 둔다. */}
             {source.type === 'YOUTUBE' && <Play className="h-3 w-3 fill-primary text-primary" />}
@@ -85,7 +85,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
         )}
       </div>
 
-      <div data-navigation-scroll={`source-series:${encodeURIComponent(sourceId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-[15px]">
+      <div data-navigation-scroll={`source-series:${encodeURIComponent(sourceId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-4">
         <SectionLabel count={sunreis.length}>{t('series')}</SectionLabel>
         <div className="mt-2.5 flex flex-col gap-2">
           {!isLoading && source && sunreis.length === 0 && (
@@ -99,7 +99,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
               key={s.id}
               type="button"
               onClick={() => enterPreview(s.id)}
-              className="rounded-xl border border-line bg-card px-[13px] py-[11px] text-left transition-colors hover:border-ink3/40"
+              className="rounded-xl border border-line bg-card p-3 text-left transition-colors hover:border-ink3/40"
             >
               <div className="text-[14px] font-extrabold text-foreground">{s.title}</div>
               {s.summary && <div className="mt-1 line-clamp-2 text-[12px] text-ink2">{s.summary}</div>}

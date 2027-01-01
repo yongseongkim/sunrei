@@ -26,8 +26,8 @@ export function Sidebar({
   const openSearch = useUiStore((s) => s.openSearch);
   return (
     <aside className="relative z-10 flex w-[408px] shrink-0 flex-col border-r border-line bg-card">
-      <div className="border-b border-line px-4 pb-[14px] pt-[18px]">
-        <div className="mb-[13px] flex items-center gap-2">
+      <div className="border-b border-line px-4 py-4">
+        <div className="mb-3 flex items-center gap-2">
           <BrandMark />
           <span className="mr-auto text-base font-extrabold tracking-tight">Sunrei</span>
           <AuthControl />
@@ -42,7 +42,7 @@ export function Sidebar({
         <>
           <SourceRail />
           <TagChipRail />
-          <div className="px-4 pt-[15px]">
+          <div className="px-4 pt-4">
             <SectionLabel count={count} sub={showingPrevious ? t('showPrevious') : t('nearestFirst')}>
               {t('places')}
             </SectionLabel>

@@ -19,12 +19,12 @@ export function SourceRail() {
   if (sources.length === 0) return null;
 
   return (
-    <div className="px-4 pt-1 lg:pt-[15px]">
-      <div className="flex items-baseline gap-[7px]">
+    <div className="px-4 pt-1 lg:pt-4">
+      <div className="flex items-baseline gap-2">
         <span className="text-[12px] font-extrabold text-foreground">{t('sourcesInView')}</span>
         <span className="text-[11.5px] font-extrabold text-accent-ink">{sources.length}</span>
       </div>
-      <div className="mt-2 flex gap-[7px] overflow-x-auto pb-0.5">
+      <div className="mt-2 flex gap-2 overflow-x-auto pb-0.5">
         {sources.map((s) => {
           const active = selected.includes(s.id);
           return (
@@ -44,7 +44,7 @@ export function SourceRail() {
               }}
               title={s.name}
               className={cn(
-                'flex shrink-0 items-center gap-[7px] rounded-full border py-1 pl-1 pr-[11px] transition-colors',
+                'flex shrink-0 items-center gap-2 rounded-full border py-1 pl-1 pr-3 transition-colors',
                 active ? 'border-primary bg-accent-soft' : 'border-line2 bg-card hover:border-ink3'
               )}
             >
@@ -69,7 +69,7 @@ export function SectionLabel({
 }) {
   return (
     <div className="flex items-baseline gap-2">
-      <span className="text-[11px] font-extrabold uppercase tracking-wide text-foreground">
+      <span className="text-[12px] font-extrabold text-foreground">
         {children}
       </span>
       {count != null && <span className="text-[11.5px] font-extrabold text-accent-ink">{count}</span>}

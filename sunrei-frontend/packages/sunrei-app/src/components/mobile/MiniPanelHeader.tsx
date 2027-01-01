@@ -80,7 +80,7 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
   return (
     <div
       data-sheet-header
-      className="flex flex-1 cursor-grab touch-none select-none flex-col justify-center gap-1.5 px-3.5 pb-2 active:cursor-grabbing"
+      className="flex flex-1 cursor-grab touch-none select-none flex-col justify-center gap-1.5 px-4 pb-2 active:cursor-grabbing"
     >
       <div className="flex items-center gap-2">
         <button
@@ -112,14 +112,14 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
         <button
           type="button"
           onClick={() => setMobileSnap('half')}
-          className="inline-flex h-[26px] shrink-0 items-center gap-0.5 rounded-full border border-primary bg-accent-soft px-2.5 text-[11.5px] font-extrabold text-accent-ink"
+          className="inline-flex h-[26px] min-w-[68px] shrink-0 items-center justify-center gap-0.5 rounded-full border border-primary bg-accent-soft px-2.5 text-[11.5px] font-extrabold text-accent-ink"
         >
           {t('showDetail')}
           <ChevronUp className="h-3 w-3" strokeWidth={2.5} />
         </button>
       </div>
 
-      <div className="flex items-center justify-between gap-2 pl-0.5">
+      <div className="flex items-center justify-between gap-2">
         <span className="min-w-0 truncate text-[11.5px] font-medium text-ink2">
           {sourceSummary}
         </span>
@@ -128,7 +128,7 @@ function MiniPlaceBar({ placeId }: { placeId: string }) {
             href={mapsDir}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex h-[26px] shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-extrabold text-primary-foreground"
+            className="inline-flex h-[26px] min-w-[68px] shrink-0 items-center justify-center gap-1 rounded-lg bg-primary px-2.5 text-[11px] font-extrabold text-primary-foreground"
           >
             <Navigation className="h-3 w-3" />
             {t('directions')}
@@ -160,7 +160,7 @@ function MiniSourceBar({ sourceId }: { sourceId: string }) {
   return (
     <div
       data-sheet-header
-      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-3.5 pb-2 active:cursor-grabbing"
+      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-4 pb-2 active:cursor-grabbing"
     >
       <button
         type="button"
@@ -211,7 +211,7 @@ function MiniPreviewBar({ sunreiId }: { sunreiId: string }) {
   return (
     <div
       data-sheet-header
-      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-3.5 pb-2 active:cursor-grabbing"
+      className="flex flex-1 cursor-grab touch-none select-none items-center gap-2.5 px-4 pb-2 active:cursor-grabbing"
     >
       <button
         type="button"

@@ -290,7 +290,7 @@ export function PeekSheet({
             >
               <div
                 data-sheet-header
-                className="flex shrink-0 cursor-grab touch-none select-none items-center justify-between px-[14px] pb-2 pt-0.5 active:cursor-grabbing"
+                className="flex shrink-0 cursor-grab touch-none select-none items-center justify-between px-4 pb-2 pt-0.5 active:cursor-grabbing"
               >
                 <span className="text-[15px] font-extrabold">
                   {showingPrevious ? t('showPrevious') : t('placesNear', { count })}
