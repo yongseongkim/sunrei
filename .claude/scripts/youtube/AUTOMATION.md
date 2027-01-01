@@ -15,7 +15,7 @@ reaches it. `SUNREI_API_URL` selects the server; it defaults to production
 
 The collector and the interactive Sunrei skills use the vendored `video-analysis`
 skill at `.agents/skills/video-analysis/` (from `yongseongkim/agent-plugins`,
-currently v1.1.0; `.claude/skills` symlinks to `.agents/skills`). No external
+currently v1.1.1; `.claude/skills` symlinks to `.agents/skills`). No external
 plugin installation is required to run the collector or tests.
 
 From the Sunrei repository root, `python3 .claude/scripts/youtube/video_analysis_plugin.py`
@@ -33,9 +33,15 @@ then run `python3 -m unittest discover -s .claude/scripts/youtube/tests` before 
 The vendored `video-analysis` skill collects speech and full-frame OCR tracks
 (`transcribe.py` with `mlx-whisper` + `ocr.swift` with Apple Vision on a single
 `yt-dlp` download, cleaning up temporary media afterward; set
-`evidence.backend: "legacy"` to fall back to `openai-whisper` and `easyocr`) and
-builds the timeline. Captions are fetched independently so subtitle HTTP 429
-errors never abort media download. Each headless extraction window receives the
+`evidence.whisperModel` to `mlx-community/whisper-large-v3-turbo` when trading
+some accuracy for faster transcription over the default
+`mlx-community/whisper-large-v3-mlx`, or set `evidence.backend: "legacy"` to
+fall back to `openai-whisper` and `easyocr`) and builds the timeline. Captions
+are fetched independently so subtitle HTTP 429 errors or PO (Proof of Origin)
+token discards never abort media download. When `yt-dlp` is not installed
+globally, the collector runs `yt-dlp[default]` via `uv`, and retries
+non-members-only `"Sign in to confirm you're not a bot"` challenges once through
+`youtube:player_client=mweb` (adding `--js-runtimes node` when `deno` is absent). Each headless extraction window receives the
 vendored `SKILL.md` instructions, Sunrei's candidate schema and place-selection
 rules, and OCR-compacted window events (`compact_ocr_events`) so repeated
 watermarks and static captions do not bloat long-video prompts. The interactive

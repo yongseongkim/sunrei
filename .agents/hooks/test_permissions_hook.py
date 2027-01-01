@@ -35,6 +35,17 @@ class PermissionsHookTests(unittest.TestCase):
         res = hook.evaluate_command(f"python3 {abs_script} abc123", self.allow, self.ask, self.deny)
         self.assertEqual(res.get("decision"), "auto_approve")
 
+    def test_allows_all_vendored_video_analysis_scripts(self):
+        commands = [
+            "python3 .agents/skills/video-analysis/scripts/verify_markdown.py summary.md --duration 180",
+            "uv run --with mlx-whisper python .agents/skills/video-analysis/scripts/transcribe.py in.mp4 asr.json",
+            "swift .agents/skills/video-analysis/scripts/ocr.swift frames 1 ocr.jsonl ko-KR,en-US",
+        ]
+        for cmd in commands:
+            with self.subTest(cmd=cmd):
+                res = hook.evaluate_command(cmd, self.allow, self.ask, self.deny)
+                self.assertEqual(res.get("decision"), "auto_approve")
+
     def test_deny_overrides_allow_in_chain(self):
         res = hook.evaluate_command("git status && rm -rf /tmp/foo", self.allow, self.ask, self.deny)
         self.assertEqual(res.get("decision"), "deny")

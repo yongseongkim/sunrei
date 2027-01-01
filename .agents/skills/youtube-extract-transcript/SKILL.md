@@ -130,19 +130,26 @@ when using a run without that file, supply `--video-id VIDEO_ID`.
 ## 5. Blocking and Unavailable Videos
 
 Caption blocking: for playlists, wait a random 60-90 seconds between caption
-requests. After repeated `RequestBlocked` or `IpBlocked` errors, stop caption
-requests for the run instead of retrying from the same IP, and continue with
-Whisper and OCR.
+requests. After repeated `RequestBlocked`, `IpBlocked`, HTTP 429, or subtitle
+PO (Proof of Origin) token refusals, stop caption requests for the run instead
+of retrying from the same IP, record the caption error, and continue with local
+Whisper and Vision OCR.
 
 Members-only videos: captions, audio, and video download all fail with "Join
 this channel to get access to members-only content". Stop there. Do not
 retry, do not look for the places another way, and report the video as
 members-only. Playlist renewal stores such videos as `SKIPPED`.
 
-Login challenges: a yt-dlp authentication prompt is separate from caption IP
-blocking. Provide a protected Netscape cookie file through `SUNREI_YT_COOKIES`
-for audio and video download. Never pass cookie contents or credentials to
-Codex.
+Login and bot challenges: a yt-dlp authentication or `"Sign in to confirm
+you're not a bot"` prompt is separate from caption IP blocking. For
+non-members-only bot challenges, the collector retries media download once
+through `--extractor-args "youtube:player_client=mweb"` (passing
+`--js-runtimes node` when `deno` is absent; `mweb` may return combined 360p
+format `18` without caption tracks, so transcribe with Whisper and treat small
+on-screen text as low-resolution evidence). When login challenges still block
+download, provide a protected Netscape cookie file through `SUNREI_YT_COOKIES`
+(or `SUNREI_YT_BROWSER` only with explicit user consent). Never pass cookie
+contents or credentials to Codex.
 
 ## 6. Preserve Artifacts
 

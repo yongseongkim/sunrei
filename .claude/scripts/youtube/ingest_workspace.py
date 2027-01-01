@@ -446,7 +446,7 @@ def pick_ocr_languages(meta):
 
 
 def _yt_dlp_base():
-    return ["yt-dlp"] if shutil.which("yt-dlp") else ["uv", "run", "--with", "yt-dlp", "yt-dlp"]
+    return ["yt-dlp"] if shutil.which("yt-dlp") else ["uv", "run", "--with", "yt-dlp[default]", "yt-dlp"]
 
 
 def _download_media_720p(run_dir, video_url, video_only=False, timeout=2400):
@@ -465,6 +465,7 @@ def _download_media_720p(run_dir, video_url, video_only=False, timeout=2400):
         if video_only
         else "bestvideo[height<=720][fps<=35][ext=mp4]+bestaudio[ext=m4a]/bestvideo[height<=720][fps<=35]+bestaudio/bestvideo[height<=720]+bestaudio/best[height<=720]/best"
     )
+    output_template = str(source_dir / "%(id)s.%(ext)s")
     cmd = [
         *_yt_dlp_base(),
         "--no-playlist",
@@ -472,12 +473,28 @@ def _download_media_720p(run_dir, video_url, video_only=False, timeout=2400):
         "-f", fmt,
         "--merge-output-format", "mp4",
         *extra,
-        "-o", str(source_dir / "%(id)s.%(ext)s"),
+        "-o", output_template,
         "--print", "after_move:filepath",
         "--",
         video_url,
     ]
     res = subprocess.run(cmd, text=True, capture_output=True, timeout=timeout)
+    if res.returncode != 0 and "sign in to confirm you're not a bot" in f"{res.stderr or ''}\n{res.stdout or ''}".lower():
+        # mweb often exposes only combined 360p format 18, so omit bestvideo-only selectors on retry.
+        mweb_args = ["--extractor-args", "youtube:player_client=mweb"]
+        if not shutil.which("deno") and shutil.which("node"):
+            mweb_args += ["--js-runtimes", "node"]
+        fallback_cmd = [
+            *_yt_dlp_base(),
+            "--no-playlist",
+            *mweb_args,
+            *extra,
+            "-o", output_template,
+            "--print", "after_move:filepath",
+            "--",
+            video_url,
+        ]
+        res = subprocess.run(fallback_cmd, text=True, capture_output=True, timeout=timeout)
     if res.returncode != 0:
         details = (res.stderr or res.stdout or "").strip()
         raise RuntimeError(f"yt-dlp failed ({res.returncode}): {details[-1200:]}")

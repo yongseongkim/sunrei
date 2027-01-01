@@ -48,6 +48,42 @@ class IngestWorkspaceTests(unittest.TestCase):
             ["ko-KR", "en-US"],
         )
 
+    def test_download_media_720p_falls_back_to_mweb_on_bot_challenge(self):
+        with mock.patch.object(iw.shutil, "which", return_value=None):
+            self.assertIn("yt-dlp[default]", iw._yt_dlp_base())
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp) / "vid_bot"
+            run_dir.mkdir()
+            calls = []
+
+            def fake_which(binary):
+                return {"yt-dlp": "/usr/local/bin/yt-dlp", "deno": None, "node": "/usr/local/bin/node"}.get(binary)
+
+            def fake_run(command, **kwargs):
+                calls.append(command)
+                if len(calls) == 1:
+                    return iw.subprocess.CompletedProcess(
+                        command,
+                        1,
+                        stdout="",
+                        stderr="ERROR: Sign in to confirm you're not a bot",
+                    )
+                media = run_dir / "source" / "vid_bot.mp4"
+                media.write_bytes(b"mweb-format-18")
+                return iw.subprocess.CompletedProcess(command, 0, stdout=f"{media}\n", stderr="")
+
+            with mock.patch.object(iw.shutil, "which", side_effect=fake_which), \
+                 mock.patch.object(iw.subprocess, "run", side_effect=fake_run):
+                path = iw._download_media_720p(run_dir, "https://www.youtube.com/watch?v=vid_bot", video_only=True)
+
+            self.assertTrue(path.is_file())
+            self.assertEqual(len(calls), 2)
+            self.assertIn("youtube:player_client=mweb", calls[1])
+            self.assertIn("node", calls[1])
+            # mweb format 18 is combined audio+video, so fallback must not force bestvideo-only
+            self.assertNotIn("-f", calls[1])
+
     def test_shared_playlist_plan_build_stamp_match_and_export(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
