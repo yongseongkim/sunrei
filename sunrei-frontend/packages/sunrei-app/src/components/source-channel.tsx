@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { isAxiosError } from 'axios';
 import { Loader2, MapPin, Play } from 'lucide-react';
 import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
@@ -27,7 +28,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
   const setSourceFromSearch = useUiStore((s) => s.setSourceFromSearch);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   const isSheetLayout = useUiStore((s) => s.layoutMode !== 'desktop');
-  const { data, isLoading } = useSourceDetail(sourceId);
+  const { data, isLoading, isFetching, error, refetch } = useSourceDetail(sourceId);
 
   const back = () => {
     clearSources();
@@ -35,12 +36,49 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
     setSourceFromSearch(false);
   };
 
-  const source = data?.source;
-  const sunreis = data?.sunreis ?? [];
+  if (isLoading || !data?.source) {
+    const notFound = isAxiosError(error) && error.response?.status === 404;
+    return (
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div
+          data-sheet-header
+          className={cn(
+            'border-b border-line px-4 pb-4 pt-2 lg:pt-4',
+            isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+          )}
+        >
+          <BackPill onClick={back}>{sourceFromSearch ? search('back') : nav('back')}</BackPill>
+        </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+          {isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-ink3" />
+          ) : (
+            <>
+              <p role="alert" className="text-sm font-semibold text-ink2">
+                {notFound ? t('notFound') : t('loadFailed')}
+              </p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="rounded-full border border-line2 px-4 py-2 text-sm font-bold hover:bg-bg2 disabled:opacity-50"
+              >
+                {td('retry')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const source = data.source;
+  const sunreis = data.sunreis ?? [];
+  const isManagedPage = source.type !== 'YOUTUBE' && source.type !== 'INSTAGRAM';
   const externalLabel =
-    source?.type === 'YOUTUBE'
+    source.type === 'YOUTUBE'
       ? t('watchOnYoutube')
-      : source?.type === 'INSTAGRAM'
+      : source.type === 'INSTAGRAM'
         ? t('viewOnInstagram')
         : t('whereToWatch');
 
@@ -54,24 +92,21 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
           )}
         >
           <BackPill onClick={back}>{sourceFromSearch ? search('back') : nav('back')}</BackPill>
-          {isLoading || !source ? (
-            <div className="grid place-items-center py-6">
-              <Loader2 className="h-5 w-5 animate-spin text-ink3" />
-            </div>
-          ) : (
-            <div className="flex items-center gap-2.5">
-              <Avatar label={source.name} src={sourceAvatarUrl(source, 44)} size={44} />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[16px] font-extrabold text-foreground">{source.name}</div>
-                <div className="mt-0.5 text-[12px] font-semibold text-ink2">
-                  {typeT(source.type)}
-                  {source.placeCount != null && ` · ${td('spotCount', { count: source.placeCount })}`}
-                </div>
+          <div className="flex items-center gap-2.5">
+            <Avatar label={source.name} src={sourceAvatarUrl(source, 44)} size={44} />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[16px] font-extrabold text-foreground">{source.name}</div>
+              <div className="mt-0.5 text-[12px] font-semibold text-ink2">
+                {typeT(source.type)}
+                {source.placeCount != null && ` · ${td('spotCount', { count: source.placeCount })}`}
               </div>
             </div>
-          )}
+          </div>
         </div>
-        {!isLoading && source?.externalUrl && (
+        {isManagedPage && source.synopsis && (
+          <p className="mt-2.5 text-[12.5px] leading-relaxed text-ink2">{source.synopsis}</p>
+        )}
+        {source.externalUrl && (
           <a
             href={source.externalUrl}
             target="_blank"
@@ -88,7 +123,7 @@ export function SourceChannelPanel({ sourceId }: { sourceId: string }) {
       <div data-navigation-scroll={`source-series:${encodeURIComponent(sourceId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-4">
         <SectionLabel count={sunreis.length}>{t('series')}</SectionLabel>
         <div className="mt-2.5 flex flex-col gap-2">
-          {!isLoading && source && sunreis.length === 0 && (
+          {sunreis.length === 0 && (
             <div className="flex flex-col items-center gap-2.5 py-9 text-ink2">
               <MapPin className="h-9 w-9 opacity-40" strokeWidth={1.4} />
               <span className="text-[13.5px] font-bold">{t('empty')}</span>

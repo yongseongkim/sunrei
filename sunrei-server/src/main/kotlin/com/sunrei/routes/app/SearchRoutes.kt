@@ -15,8 +15,7 @@ fun Route.searchRoutes(searchService: SearchService) {
                 call.respond(HttpStatusCode.BadRequest, mapOf("error" to "q is required"))
                 return@get
             }
-            val centerLat = call.request.queryParameters["centerLat"]?.toDoubleOrNull()
-            val centerLng = call.request.queryParameters["centerLng"]?.toDoubleOrNull()
+            val (centerLat, centerLng) = call.request.queryParameters.optionalCenter()
             call.respond(searchService.search(q, centerLat, centerLng))
         }
     }

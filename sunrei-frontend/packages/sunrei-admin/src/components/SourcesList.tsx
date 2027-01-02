@@ -35,7 +35,7 @@ export default function SourcesList({
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{s.name}</p>
             <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-              {s.sunreiCount ?? 0} sunreis · {s.spotCount ?? 0} spots
+              {s.sunreiCount ?? 0} {(s.sunreiCount ?? 0) === 1 ? 'sunrei' : 'sunreis'} · {s.spotCount ?? 0} {(s.spotCount ?? 0) === 1 ? 'spot' : 'spots'}
             </p>
           </div>
           <span className="hidden text-[12.5px] text-muted-foreground sm:inline">

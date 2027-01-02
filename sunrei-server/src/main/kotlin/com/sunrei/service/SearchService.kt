@@ -28,7 +28,7 @@ class SearchService {
 
     /** Sunrei DB에 없는 지역 검색은 클라이언트가 Google Places 자동완성 결과로 채운다. */
     fun search(q: String, centerLat: Double?, centerLng: Double?): SearchResult = transaction {
-        val term = "%${q.lowercase()}%"
+        val term = likeContainsPattern(q)
 
         val publishedPlaceIds = (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId)
@@ -117,7 +117,7 @@ class SearchService {
                     (SunreiSpots.sunreiId inList needThumb) and (SunreiSpots.deletedAt.isNull()) and
                         (SunreiSpots.sourceLink.isNotNull())
                 }
-                .orderBy(SunreiSpots.id to SortOrder.ASC) // id가 ULID라 id 순으로 정렬하면 먼저 만든 spot이 앞에 온다.
+                .orderBy(SunreiSpots.sortOrder to SortOrder.ASC, SunreiSpots.id to SortOrder.ASC)
                 .toList()
                 .groupBy { it[SunreiSpots.sunreiId] }
                 .mapNotNull { (sid, spots) ->

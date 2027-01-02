@@ -65,7 +65,7 @@ class SunreiService(
             var query = Sunreis.select { Sunreis.deletedAt.isNull() }
 
             if (!q.isNullOrBlank()) {
-                val term = "%${q.lowercase()}%"
+                val term = likeContainsPattern(q)
                 query = query.andWhere {
                     (Sunreis.title.lowerCase() like term) or
                         (Sunreis.summary.lowerCase() like term) or

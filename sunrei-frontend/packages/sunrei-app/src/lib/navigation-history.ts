@@ -30,6 +30,7 @@ interface NavigationEntry {
   version: 1;
   session: string;
   index: number;
+  placeParentIndex?: number | null;
   snapshot: NavigationSnapshot;
 }
 
@@ -126,6 +127,7 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
     version: 1,
     session: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`,
     index: 0,
+    placeParentIndex: null,
     snapshot: navigationFromUrl(new URL(browser.location.href), read()),
   };
   let restoring = false;
@@ -134,6 +136,7 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
   let replaceNext = false;
   let traversing = false;
   let scrollDirty = false;
+  let pendingFallback: (() => void) | null = null;
   const remembered = new Map<string, NavigationSnapshot>();
   const entryKey = (value: NavigationEntry) => `${value.session}:${value.index}`;
 
@@ -171,7 +174,19 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
       }
     }
     scrollDirty = false;
-    entry = { ...entry, index: entry.index + (method === 'pushState' ? 1 : 0), snapshot };
+    const nextPlaceParentIndex = !snapshot.placeId
+      ? null
+      : snapshot.placeId === entry.snapshot.placeId
+        ? (entry.placeParentIndex ?? null)
+        : method === 'pushState'
+          ? entry.index
+          : (entry.placeParentIndex ?? null);
+    entry = {
+      ...entry,
+      index: entry.index + (method === 'pushState' ? 1 : 0),
+      placeParentIndex: nextPlaceParentIndex,
+      snapshot,
+    };
     write(method);
   };
 
@@ -204,6 +219,19 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
     replaceNext = false;
     scrollDirty = false;
     apply(entry.snapshot, !!target?.snapshot.map.center);
+    if (pendingFallback) {
+      const runFallback = pendingFallback;
+      pendingFallback = null;
+      restoring = true;
+      try { runFallback(); }
+      finally { restoring = false; }
+      const next = read();
+      entry = {
+        ...entry,
+        placeParentIndex: next.placeId ? (entry.placeParentIndex ?? null) : null,
+        snapshot: next,
+      };
+    }
     write('replaceState');
   };
   browser.addEventListener('popstate', pop);
@@ -217,9 +245,27 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
       remembered.set(entryKey(entry), entry.snapshot);
       scrollDirty = true;
     },
-    back(fallback: () => void) {
+    back(fallback: () => void, options?: NavigationBackOptions) {
       if (traversing) return;
       flush();
+      if (options?.leavePlace && entry.snapshot.placeId != null) {
+        if (entry.placeParentIndex != null && entry.placeParentIndex < entry.index) {
+          traversing = true;
+          browser.history.go(entry.placeParentIndex - entry.index);
+          return;
+        }
+        if (entry.index > 0) {
+          // 직접 진입한 장소 상세 안에서 spot을 선택했다면 루트 엔트리로 되돌아가 장소를 닫아 뒤로가기 루프를 막는다.
+          pendingFallback = fallback;
+          traversing = true;
+          browser.history.go(-entry.index);
+          return;
+        }
+        replaceNext = true;
+        fallback();
+        schedule();
+        return;
+      }
       if (entry.index > 0) {
         traversing = true;
         browser.history.back();
@@ -232,20 +278,25 @@ export function createNavigationHistory({ browser, read, restore, onNavigate }: 
     },
     dispose() {
       disposed = true;
+      pendingFallback = null;
       browser.removeEventListener('popstate', pop);
     },
   };
 }
 
-let activeBack: ((fallback: () => void) => void) | undefined;
+export interface NavigationBackOptions {
+  leavePlace?: boolean;
+}
 
-export function registerNavigationBack(back: (fallback: () => void) => void) {
+let activeBack: ((fallback: () => void, options?: NavigationBackOptions) => void) | undefined;
+
+export function registerNavigationBack(back: (fallback: () => void, options?: NavigationBackOptions) => void) {
   activeBack = back;
   return () => { if (activeBack === back) activeBack = undefined; };
 }
 
-export function navigateBack(fallback: () => void) {
-  if (activeBack) activeBack(fallback);
+export function navigateBack(fallback: () => void, options?: NavigationBackOptions) {
+  if (activeBack) activeBack(fallback, options);
   else fallback();
 }
 

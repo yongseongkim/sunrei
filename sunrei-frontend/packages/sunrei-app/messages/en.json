@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Sunrei — Filming & Featured Places Map",
+    "description": "Explore places featured in YouTube videos, Instagram posts, movies, dramas, and anime on the map."
+  },
   "nav": {
     "nearby": "Nearby",
     "search": "Search",
@@ -48,14 +52,16 @@
     "series": "Series",
     "allSeries": "{name} · All series",
     "seriesPlacesSub": "Places in this series",
-    "empty": "No published places yet"
+    "empty": "No published places yet",
+    "notFound": "This channel could not be found.",
+    "loadFailed": "Could not load this channel. Please try again."
   },
   "detail": {
     "mentions": "Mentions",
     "context": "Context",
     "directions": "Directions",
     "spotCount": "{count, plural, one {# place} other {# places}}",
-    "viewOnGoogleMaps": "View on Google Maps",
+    "viewOnGoogleMaps": "Google Maps",
     "googleInfo": "Google info",
     "reviews": "{count, plural, one {# review} other {# reviews}}",
     "openNow": "Open",
@@ -77,6 +83,8 @@
     "loadingPlace": "Loading place…",
     "placeNotFound": "This place could not be found.",
     "placeLoadFailed": "Could not load this place. Please try again.",
+    "seriesNotFound": "This series could not be found.",
+    "seriesLoadFailed": "Could not load this series. Please try again.",
     "retry": "Try again",
     "showDetail": "Details"
   },
@@ -121,7 +129,7 @@
     "categories": "Categories",
     "sourcesShort": "Src",
     "categoriesShort": "Type",
-    "markerLabel": "{name}, {category}, {count} sources, {mentions} mentions",
+    "markerLabel": "{name}, {category}, {count, plural, one {# source} other {# sources}}, {mentions, plural, one {# mention} other {# mentions}}",
     "category": {
       "RESTAURANT": "Restaurant",
       "CAFE": "Cafe",

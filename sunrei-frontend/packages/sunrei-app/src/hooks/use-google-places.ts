@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { qk } from '@/lib/query-keys';
+import { useMapStore } from '@/stores/map-store';
 import type { LatLng } from './use-map';
 
 export interface GooglePrediction {
@@ -18,12 +19,19 @@ function placesReady(): boolean {
   );
 }
 
+/** MapCanvas가 Google Maps places 라이브러리를 불러와 map 인스턴스를 등록하면 반응형으로 재평가한다. */
+function useGooglePlacesReady(): boolean {
+  const mapMounted = useMapStore((s) => Boolean(s.map));
+  return mapMounted && placesReady();
+}
+
 /** Sunrei에 없는 지역도 찾을 수 있도록 검색의 "지역 및 장소" 그룹에 Google Places 자동완성 결과를 섞는다. */
 export function useGooglePlaceAutocomplete(query: string): GooglePrediction[] {
   const [predictions, setPredictions] = useState<GooglePrediction[]>([]);
+  const ready = useGooglePlacesReady();
 
   useEffect(() => {
-    if (!placesReady() || query.trim().length < 2) {
+    if (!ready || query.trim().length < 2) {
       setPredictions([]);
       return;
     }
@@ -42,7 +50,7 @@ export function useGooglePlaceAutocomplete(query: string): GooglePrediction[] {
     return () => {
       cancelled = true;
     };
-  }, [query]);
+  }, [query, ready]);
 
   return predictions;
 }
@@ -116,10 +124,11 @@ function fetchGooglePlaceDetails(placeId: string): Promise<GooglePlaceInfo | nul
  * Places Details는 유료 API이므로 TanStack Query 캐시에 보관해 재마운트 시 중복 과금을 막는다.
  */
 export function useGooglePlaceDetails(placeId?: string | null): GooglePlaceInfo | null {
+  const ready = useGooglePlacesReady();
   const { data } = useQuery({
     queryKey: qk.googlePlaceDetails(placeId ?? ''),
     queryFn: () => fetchGooglePlaceDetails(placeId!),
-    enabled: Boolean(placeId) && placesReady(),
+    enabled: Boolean(placeId) && ready,
     staleTime: Infinity,
     gcTime: 30 * 60 * 1000,
     retry: false,

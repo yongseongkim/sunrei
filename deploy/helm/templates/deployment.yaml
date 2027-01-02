@@ -26,6 +26,18 @@ spec:
         - name: http
           containerPort: {{ .Values.admin.service.port }}
           protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /login
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /login
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 20
         env:
         {{- toYaml .Values.admin.env | nindent 8 }}
         resources:
@@ -60,6 +72,18 @@ spec:
         - name: http
           containerPort: {{ .Values.app.service.port }}
           protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 20
         env:
         {{- toYaml .Values.app.env | nindent 8 }}
         resources:
@@ -94,6 +118,18 @@ spec:
         - name: http
           containerPort: {{ .Values.server.service.port }}
           protocol: TCP
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 15
+          periodSeconds: 20
         env:
         {{- toYaml .Values.server.env | nindent 8 }}
         resources:

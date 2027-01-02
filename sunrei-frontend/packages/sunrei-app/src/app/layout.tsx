@@ -6,10 +6,16 @@ import { Providers } from './providers';
 import { localeFromAcceptLanguage, loadMessages } from '@/lib/i18n';
 import { GoogleAnalytics } from '@/components/google-analytics';
 
-export const metadata: Metadata = {
-  title: 'Sunrei — 성지순례 지도',
-  description: '영화·드라마·애니메이션의 촬영지를 지도에서 탐색하세요.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const h = await headers();
+  const locale = localeFromAcceptLanguage(h.get('accept-language'));
+  const messages = loadMessages(locale);
+  const meta = messages.meta as { title: string; description: string };
+  return {
+    title: meta.title,
+    description: meta.description,
+  };
+}
 
 export default async function RootLayout({
   children,

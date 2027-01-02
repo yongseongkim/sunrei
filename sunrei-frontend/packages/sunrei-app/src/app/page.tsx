@@ -212,7 +212,12 @@ export default function AppShell() {
         {/* 데스크톱 지도 상단 컨트롤 */}
         {isDesktop && (
           <>
-            <div className="absolute right-[70px] top-[18px] z-20">
+            <div
+              className={cn(
+                'absolute top-[18px] z-20',
+                videoPreview ? 'right-[18px]' : 'right-[70px]',
+              )}
+            >
               <MarkerIconSwitch />
             </div>
             {!videoPreview && (

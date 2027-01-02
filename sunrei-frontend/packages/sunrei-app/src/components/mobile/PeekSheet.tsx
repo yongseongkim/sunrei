@@ -67,6 +67,8 @@ export function PeekSheet({
   const setSnap = useUiStore((s) => s.setMobileSnap);
   const videoPreview = useUiStore((s) => s.videoPreview);
   const streetViewExpanded = useUiStore((s) => s.streetViewExpanded);
+  const searchOpen = useUiStore((s) => s.searchOpen);
+  const hideForFoldSearch = isFold && searchOpen;
 
   const hasPanel = Boolean(detailPanel || channelPanel);
   const [viewportHeight, setViewportHeight] = useState(readViewportHeight);
@@ -191,13 +193,16 @@ export function PeekSheet({
       data-testid="mobile-peek-sheet"
       data-layout={layoutMode}
       data-snap={snap}
+      inert={hideForFoldSearch || undefined}
+      aria-hidden={hideForFoldSearch || undefined}
       style={{ height: `${activeHeight}px` }}
       className={cn(
         'absolute bottom-0 z-20 flex flex-col rounded-t-[18px] border-t border-line2 bg-card',
         isFold
           ? 'left-3 w-[320px] border-x shadow-[0_-4px_24px_rgba(26,24,22,0.13)]'
           : 'left-0 right-0 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]',
-        !isDragging && 'transition-[height] duration-200 ease-out',
+        !isDragging && 'transition-[height,opacity] duration-200 ease-out',
+        hideForFoldSearch && 'pointer-events-none opacity-0',
       )}
     >
       {/* 모바일(<720px)에서만 내 위치 버튼을 시트 상단 우측에 매달고, Fold는 우측 Focus Area 하단 컨트롤을 쓴다. */}
@@ -259,7 +264,7 @@ export function PeekSheet({
                   <span className="truncate text-[14.5px] font-extrabold text-foreground">
                     {showingPrevious ? t('showPrevious') : t('placesNear', { count })}
                   </span>
-                  {!showingPrevious && (
+                  {!showingPrevious && !isFold && (
                     <span className="shrink-0 text-[11.5px] font-semibold text-ink3">
                       {t('nearestFirst')}
                     </span>

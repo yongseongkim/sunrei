@@ -121,10 +121,10 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 - 지도 위 Sources/Categories 전환은 `marker-store`의 `sunrei.marker-mode.v1` localStorage 설정이다. 기본 source이며 기록·URL·태그·조회 범위를 바꾸지 않는다. 핀 DOM은 Place ID로 유지하면서 이미지·종류·좌표·선택·흐림을 갱신한다. 단일 출처는 실제 아바타, 여러 출처는 Source ID 중복을 뺀 숫자, 이미지 실패는 종류 SVG를 쓴다. 최소 44px 버튼과 소개 횟수의 접근성 이름을 제공한다.
 - `activeSpotId`와 `streetViewOpen/Expanded/Camera`는 ui-store에 있다. Place 핀·카드 선택은 Spot 선택을 지우며, 개별 소개 선택만 유효한 저장 `streetView`를 연다. desktop과 fold는 지도 오른쪽 아래(fold는 280px 컴팩트 창), mobile은 선택한 소개 안에 한 뷰어를 둔다. 확대·닫기·파노라마 이동은 지도나 시트 상태를 바꾸지 않는다.
 - `use-street-view`는 저장 ID를 StreetViewService로 검증한 뒤 공식 뷰어를 지연 생성한다. ID가 없거나 달라지면 닫고 안내하며, 공개 앱은 위치 기반 대체 조회를 하지 않는다. 언마운트 시 SDK listener·뷰어·ResizeObserver를 해제하고 늦은 응답을 무시한다.
-- `place`·`spot`·`view=streetview`는 실제 공개 Place 상세의 spots로 검증한다. 잘못된 선택 정리는 현재 history를 교체한다. Spot 선택은 한 번 push, 보기·시점·확대·닫기는 replace이고 같은 Place의 소개 변경은 스크롤을 유지한다. 이전 version 1 snapshot에 새 필드가 없으면 닫힌 상태로 복원한다.
-- 장소 상세는 로딩·조회 실패 중에도 뒤로 버튼을 유지한다. 실패하면 한국어·영어 오류 안내와 재시도를 제공하며, 404는 장소를 찾을 수 없다고 안내한다.
+- `place`·`spot`·`view=streetview`는 실제 공개 Place 상세의 spots로 검증한다. 잘못된 선택 정리는 현재 history를 교체한다. Spot 선택은 한 번 push, 보기·시점·확대·닫기는 replace이고 같은 Place의 소개 변경은 스크롤을 유지한다. 장소 상세의 앱 뒤로 버튼은 같은 Place 안의 spot 선택 이력을 건너뛰고 한 번에 상위 화면으로 돌아간다. 이전 version 1 snapshot에 새 필드가 없으면 닫힌 상태로 복원한다.
+- 장소 상세·채널 화면·시리즈 미리보기는 로딩·조회 실패 중에도 뒤로 버튼을 유지하며, 404 및 조회 실패 시 한국어·영어 오류 안내와 재시도를 제공한다. Anime/TV/Other 채널 화면은 시놉시스가 있으면 함께 표시한다.
 - locale은 URL 경로나 cookie 없이 `Accept-Language`로 정하고, 지원하지 않는 언어면 한국어로 보여 준다.
-  문구는 `messages/ko.json`과 `messages/en.json`에 있다.
+  문구와 페이지 메타데이터(`title`, `description`)는 `messages/ko.json`과 `messages/en.json`에서 불러온다.
 - 장소 상세의 "Google 정보" 카드는 브라우저에서 Places Details를 직접 호출하며, 이 요청에는 Google 요금이 나간다.
 
 코드 위치는 다음과 같다.

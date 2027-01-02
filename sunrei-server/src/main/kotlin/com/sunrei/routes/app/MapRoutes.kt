@@ -16,8 +16,7 @@ fun Route.mapRoutes(placeService: PlaceService, spotService: SunreiSpotService) 
         get {
             val p = call.request.queryParameters
 
-            val centerLat = p["centerLat"]?.toDoubleOrNull()
-            val centerLng = p["centerLng"]?.toDoubleOrNull()
+            val (centerLat, centerLng) = p.optionalCenter()
             val sourceIdsParam = p["sourceIds"]
             val sourceIds = sourceIdsParam
                 ?.split(",")
@@ -25,16 +24,17 @@ fun Route.mapRoutes(placeService: PlaceService, spotService: SunreiSpotService) 
                 ?.filter { it.isNotEmpty() }
                 ?: emptyList()
 
+            var boundsDto: BoundsDTO? = null
             val placesWithDistance = when {
                 // sourceIds가 있으면 bounds가 함께 와도 source 모드로 처리하고 지도 영역을 무시한다.
                 sourceIds.isNotEmpty() ->
                     placeService.listBySourcesWithDistance(sourceIds, centerLat, centerLng)
 
                 else -> {
-                    val swLat = p["swLat"]?.toDoubleOrNull()
-                    val swLng = p["swLng"]?.toDoubleOrNull()
-                    val neLat = p["neLat"]?.toDoubleOrNull()
-                    val neLng = p["neLng"]?.toDoubleOrNull()
+                    val swLat = p.optionalLat("swLat")
+                    val swLng = p.optionalLng("swLng")
+                    val neLat = p.optionalLat("neLat")
+                    val neLng = p.optionalLng("neLng")
                     if (swLat == null || swLng == null || neLat == null || neLng == null) {
                         call.respond(
                             HttpStatusCode.BadRequest,
@@ -42,6 +42,8 @@ fun Route.mapRoutes(placeService: PlaceService, spotService: SunreiSpotService) 
                         )
                         return@get
                     }
+                    require(swLat <= neLat) { "swLat must be less than or equal to neLat" }
+                    boundsDto = BoundsDTO(swLat.toFloat(), swLng.toFloat(), neLat.toFloat(), neLng.toFloat())
                     placeService.listInBoundsWithDistance(swLat, swLng, neLat, neLng, centerLat, centerLng)
                 }
             }
@@ -56,19 +58,11 @@ fun Route.mapRoutes(placeService: PlaceService, spotService: SunreiSpotService) 
                 .distinctBy { it.id }
                 .map { it.toDTO() }
 
-            val bounds = if (sourceIds.isEmpty()) {
-                val swLat = p["swLat"]?.toDoubleOrNull()
-                val swLng = p["swLng"]?.toDoubleOrNull()
-                val neLat = p["neLat"]?.toDoubleOrNull()
-                val neLng = p["neLng"]?.toDoubleOrNull()
-                if (swLat != null && swLng != null && neLat != null && neLng != null) BoundsDTO(swLat.toFloat(), swLng.toFloat(), neLat.toFloat(), neLng.toFloat()) else null
-            } else null
-
             call.respond(
                 ListPlacesResult(
                     places = cards,
                     sources = sources.ifEmpty { null },
-                    bounds = bounds
+                    bounds = boundsDto
                 )
             )
         }

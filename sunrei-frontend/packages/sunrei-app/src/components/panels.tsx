@@ -37,11 +37,19 @@ import { useEffect, useState } from 'react';
 import { isAxiosError } from 'axios';
 
 /** 장소 상세, 채널, 미리보기 패널 위쪽의 뒤로 버튼이다. */
-export function BackPill({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+export function BackPill({
+  onClick,
+  leavePlace = false,
+  children,
+}: {
+  onClick: () => void;
+  leavePlace?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <button
       type="button"
-      onClick={() => navigateBack(onClick)}
+      onClick={() => navigateBack(onClick, leavePlace ? { leavePlace: true } : undefined)}
       className="mb-3 inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-primary bg-accent-soft py-[7px] pl-2 pr-3 text-[12.5px] font-extrabold text-accent-ink"
     >
       <ChevronLeft className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
@@ -428,7 +436,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
             isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
           )}
         >
-          <BackPill onClick={() => setActivePlace(null)}>{nav('back')}</BackPill>
+          <BackPill onClick={() => setActivePlace(null)} leavePlace>{nav('back')}</BackPill>
         </div>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
           {isLoading ? (
@@ -474,7 +482,7 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
             isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
           )}
         >
-          <BackPill onClick={() => setActivePlace(null)}>{nav('back')}</BackPill>
+          <BackPill onClick={() => setActivePlace(null)} leavePlace>{nav('back')}</BackPill>
 
           <div className="flex items-center gap-2">
             <span className="min-w-0 flex-1 truncate text-[20px] font-extrabold tracking-tight text-foreground">
@@ -503,15 +511,15 @@ export function PlaceDetail({ placeId }: { placeId: string }) {
             href={mapsDir}
             target="_blank"
             rel="noreferrer"
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-primary px-3 py-2.5 text-[13px] font-extrabold text-primary-foreground hover:opacity-95"
+            className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-primary px-3 py-2.5 text-[13px] font-extrabold text-primary-foreground hover:opacity-95"
           >
-            <Navigation className="h-[15px] w-[15px]" /> {t('directions')}
+            <Navigation className="h-[15px] w-[15px] shrink-0" /> {t('directions')}
           </a>
           <a
             href={mapsView}
             target="_blank"
             rel="noreferrer"
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-[10px] border border-line2 bg-card px-3 py-2.5 text-[13px] font-extrabold text-foreground hover:border-ink3"
+            className="flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] border border-line2 bg-card px-3 py-2.5 text-[13px] font-extrabold text-foreground hover:border-ink3"
           >
             {t('viewOnGoogleMaps')}
             <span className="text-ink3">↗</span>
@@ -915,13 +923,51 @@ export function VideoPreviewPanel() {
   const exit = useUiStore((s) => s.exitVideoPreview);
   const setActivePlace = useUiStore((s) => s.setActivePlace);
   const isSheetLayout = useUiStore((s) => s.layoutMode !== 'desktop');
-  const { data, isLoading } = useSunreiDetail(videoPreview?.sunreiId ?? null);
+  const { data, isLoading, isFetching, error, refetch } = useSunreiDetail(videoPreview?.sunreiId ?? null);
   if (!videoPreview) return null;
   const sunrei = data?.sunrei;
   const cards = sunrei ? groupSpotsByPlace(sunrei) : [];
   const backLabel = videoPreview.fromSearch
     ? searchT('back')
-    : sourceT('allSeries', { name: sunrei?.source.name ?? '' });
+    : sunrei?.source.name
+      ? sourceT('allSeries', { name: sunrei.source.name })
+      : nav('back');
+
+  if (isLoading || !sunrei) {
+    const notFound = isAxiosError(error) && error.response?.status === 404;
+    return (
+      <div className="flex flex-1 flex-col overflow-hidden">
+        <div
+          data-sheet-header
+          className={cn(
+            'border-b border-line px-4 pb-3.5 pt-2 lg:pt-[15px]',
+            isSheetLayout && 'cursor-grab touch-none select-none active:cursor-grabbing',
+          )}
+        >
+          <BackPill onClick={exit}>{backLabel}</BackPill>
+        </div>
+        <div className="flex flex-1 flex-col items-center justify-center gap-3 px-4 py-8 text-center">
+          {isLoading ? (
+            <Loader2 className="h-5 w-5 animate-spin text-ink3" />
+          ) : (
+            <>
+              <p role="alert" className="text-sm font-semibold text-ink2">
+                {notFound ? t('seriesNotFound') : t('seriesLoadFailed')}
+              </p>
+              <button
+                type="button"
+                onClick={() => refetch()}
+                disabled={isFetching}
+                className="rounded-full border border-line2 px-4 py-2 text-sm font-bold hover:bg-bg2 disabled:opacity-50"
+              >
+                {t('retry')}
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col overflow-hidden">
@@ -934,12 +980,10 @@ export function VideoPreviewPanel() {
       >
         <BackPill onClick={exit}>{backLabel}</BackPill>
         <div className="flex items-center gap-2.5 rounded-xl border border-primary bg-accent-soft px-3 py-2.5">
-          <Avatar label={sunrei?.source.name ?? '?'} src={sourceAvatarUrl(sunrei?.source, 26)} size={26} />
+          <Avatar label={sunrei.source.name} src={sourceAvatarUrl(sunrei.source, 26)} size={26} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] font-extrabold text-foreground">{sunrei?.title ?? '…'}</div>
-            {sunrei && (
-              <div className="text-[11.5px] font-bold text-accent-ink">{t('spotCount', { count: cards.length })}</div>
-            )}
+            <div className="truncate text-[12.5px] font-extrabold text-foreground">{sunrei.title}</div>
+            <div className="text-[11.5px] font-bold text-accent-ink">{t('spotCount', { count: cards.length })}</div>
           </div>
           <button
             onClick={() => navigateBack(exit)}
@@ -951,29 +995,23 @@ export function VideoPreviewPanel() {
         </div>
       </div>
 
-      {isLoading || !sunrei ? (
-        <div className="grid flex-1 place-items-center py-8">
-          <Loader2 className="h-5 w-5 animate-spin text-ink3" />
+      <div data-navigation-scroll={`video-places:${encodeURIComponent(videoPreview.sunreiId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-4">
+        <div className="mb-3 flex items-baseline gap-2">
+          <span className="text-[12px] font-extrabold text-foreground">{listT('places')}</span>
+          <span className="text-[11.5px] font-extrabold text-accent-ink">{cards.length}</span>
+          <span className="ml-auto text-[11px] font-semibold text-ink3">{sourceT('seriesPlacesSub')}</span>
         </div>
-      ) : (
-        <div data-navigation-scroll={`video-places:${encodeURIComponent(videoPreview.sunreiId)}`} className="flex-1 overflow-auto px-4 pb-2 pt-4">
-          <div className="mb-3 flex items-baseline gap-2">
-            <span className="text-[12px] font-extrabold text-foreground">{listT('places')}</span>
-            <span className="text-[11.5px] font-extrabold text-accent-ink">{cards.length}</span>
-            <span className="ml-auto text-[11px] font-semibold text-ink3">{sourceT('seriesPlacesSub')}</span>
-          </div>
-          <div className="space-y-2.5">
-            {cards.map(({ card, takes }) => (
-              <PlaceCard
-                key={card.place.id}
-                card={card}
-                seriesTakes={takes}
-                onClick={() => setActivePlace(card.place.id)}
-              />
-            ))}
-          </div>
+        <div className="space-y-2.5">
+          {cards.map(({ card, takes }) => (
+            <PlaceCard
+              key={card.place.id}
+              card={card}
+              seriesTakes={takes}
+              onClick={() => setActivePlace(card.place.id)}
+            />
+          ))}
         </div>
-      )}
+      </div>
     </div>
   );
 }

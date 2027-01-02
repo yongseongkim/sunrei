@@ -19,8 +19,8 @@ import io.ktor.server.routing.route
 fun Route.authRoutes(authService: AuthService) {
     route("/api/auth") {
         post("/google") {
+            val request = call.receive<GoogleAuthRequest>()
             try {
-                val request = call.receive<GoogleAuthRequest>()
                 val (user, _) = authService.authenticateWithGoogle(request.accessToken)
                 val jwtToken = authService.generateJWT(user)
 

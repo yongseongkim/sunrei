@@ -24,15 +24,23 @@ import com.sunrei.generated.dto.admin.YoutubeTextKind
 import com.sunrei.plugins.configureAuthentication
 import com.sunrei.plugins.configureStatusPages
 import com.sunrei.routes.admin.handleErrors
+import com.sunrei.routes.app.mapRoutes
 import com.sunrei.routes.app.placeRoutes
+import com.sunrei.routes.app.searchRoutes
+import com.sunrei.routes.app.sunreiRoutes
+import com.sunrei.routes.app.tagRoutes
 import com.sunrei.utils.PaginationToken
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
 import io.ktor.server.config.MapApplicationConfig
@@ -451,5 +459,212 @@ class ServerBugsRegressionTest {
             CreateInstagramPostTextRequest(kind = InstagramTextKind.OCR, language = bcp47, fullText = "sample")
         )
         assertEquals(bcp47, igText.language)
+    }
+
+    @Test
+    fun `map bounds query handles antimeridian crossing and rejects non-finite or invalid coordinates`() = testApplication {
+        transaction {
+            exec("INSERT INTO source(id,type,name) VALUES ('src1','YOUTUBE','World Tour')")
+            exec(
+                """
+                INSERT INTO place(id,name,address,latitude,longitude) VALUES
+                ('p_seoul','Seoul Spot','Seoul',37.5665,126.9780),
+                ('p_honolulu','Honolulu Spot','Honolulu',21.3069,-157.8583),
+                ('p_paris','Paris Spot','Paris',48.8566,2.3522)
+                """.trimIndent()
+            )
+            exec("INSERT INTO sunrei(id,source_id,title,published_at) VALUES ('s1','src1','Pacific Trip',now())")
+            exec(
+                """
+                INSERT INTO sunrei_spot(id,sunrei_id,place_id,title,sort_order) VALUES
+                ('sp1','s1','p_seoul','Seoul',0),
+                ('sp2','s1','p_honolulu','Honolulu',1),
+                ('sp3','s1','p_paris','Paris',2)
+                """.trimIndent()
+            )
+        }
+
+        val pacificPlaces = placeService.listInBoundsWithDistance(
+            swLat = 15.0,
+            swLng = 120.0,
+            neLat = 50.0,
+            neLng = -150.0,
+            centerLat = 37.5665,
+            centerLng = 126.9780
+        ).map { it.first.id }
+        assertEquals(listOf("p_seoul", "p_honolulu"), pacificPlaces)
+
+        application {
+            install(ContentNegotiation) { json() }
+            configureStatusPages()
+            routing {
+                mapRoutes(placeService, spotService)
+                searchRoutes(searchService)
+                sunreiRoutes(sunreiService)
+            }
+        }
+
+        for (badUrl in listOf(
+            "/map?swLat=NaN&swLng=126.8&neLat=37.6&neLng=127.1",
+            "/map?swLat=37.4&swLng=126.8&neLat=37.6&neLng=127.1&centerLat=NaN&centerLng=126.9",
+            "/map?swLat=37.4&swLng=Infinity&neLat=37.6&neLng=127.1",
+            "/map?swLat=200&swLng=126.8&neLat=300&neLng=127.1",
+            "/map?swLat=38.0&swLng=126.8&neLat=37.0&neLng=127.1",
+            "/search?q=Seoul&centerLat=NaN&centerLng=126.9",
+            "/search?q=Seoul&centerLat=95&centerLng=126.9",
+            "/sunreis/s1?centerLat=NaN&centerLng=126.9"
+        )) {
+            val res = client.get(badUrl)
+            val text = res.bodyAsText()
+            assertEquals(HttpStatusCode.BadRequest, res.status, "Expected 400 for $badUrl, got ${res.status}: $text")
+            assertTrue(!text.contains("JsonBuilder"), "Must not leak internal serialization details for $badUrl: $text")
+        }
+    }
+
+    @Test
+    fun `POST api auth google returns 400 instead of 500 on malformed JSON`() = testApplication {
+        val config = MapApplicationConfig(
+            "auth.jwt.secret" to "test-jwt-secret",
+            "auth.jwt.issuer" to "sunrei",
+            "auth.jwt.expiration" to "7"
+        )
+        val authConfig = AuthConfig(jwtSecret = "test-jwt-secret", jwtIssuer = "sunrei", jwtExpirationDays = 7)
+        val httpClient = HttpClient(CIO)
+        val authService = AuthService(authConfig, userService, GoogleOAuthProvider("cid", httpClient))
+
+        application {
+            install(ContentNegotiation) { json() }
+            configureStatusPages()
+            configureAuthentication(config)
+            routing {
+                authRoutes(authService)
+            }
+        }
+
+        try {
+            val res = client.post("/api/auth/google") {
+                contentType(ContentType.Application.Json)
+                setBody("{malformed-json")
+            }
+            assertEquals(HttpStatusCode.BadRequest, res.status)
+        } finally {
+            httpClient.close()
+        }
+    }
+
+    @Test
+    fun `LIKE queries escape wildcard characters while matching literal percent and underscore`() {
+        transaction {
+            exec(
+                """
+                INSERT INTO source(id,type,name) VALUES
+                ('src_plain','YOUTUBE','Normal Channel'),
+                ('src_under','INSTAGRAM','seoul_eats')
+                """.trimIndent()
+            )
+            exec(
+                """
+                INSERT INTO place(id,name,address,latitude,longitude) VALUES
+                ('p_plain','Plain Cafe','Seoul',37.56,126.98),
+                ('p_pct','100% Juice Bar','Seoul',37.57,126.99)
+                """.trimIndent()
+            )
+            exec(
+                """
+                INSERT INTO sunrei(id,source_id,title,summary,published_at) VALUES
+                ('s_plain','src_plain','Normal Title','Plain summary',now()),
+                ('s_pct','src_under','100% Real Seoul','seoul_eats pick',now())
+                """.trimIndent()
+            )
+            exec(
+                """
+                INSERT INTO sunrei_spot(id,sunrei_id,place_id,title,sort_order) VALUES
+                ('sp1','s_plain','p_plain','Spot 1',0),
+                ('sp2','s_pct','p_pct','Spot 2',0)
+                """.trimIndent()
+            )
+            exec("INSERT INTO tag(id,label_en,label_ko) VALUES ('t_plain','Coffee','커피'),('t_pct','100%','100%')")
+        }
+
+        val searchPct = searchService.search("%", null, null)
+        assertEquals(listOf("p_pct"), searchPct.places.map { it.place.id })
+        assertEquals(emptyList(), searchPct.sources.map { it.id })
+        assertEquals(listOf("s_pct"), searchPct.sunreis.map { it.id })
+
+        val searchUnder = searchService.search("_", null, null)
+        assertEquals(emptyList(), searchUnder.places.map { it.place.id })
+        assertEquals(listOf("src_under"), searchUnder.sources.map { it.id })
+        assertEquals(listOf("s_pct"), searchUnder.sunreis.map { it.id })
+
+        assertEquals(listOf("p_pct"), placeService.list(q = "%").data.map { it.id })
+        assertEquals(listOf("src_under"), sourceService.list(q = "_").data.map { it.id })
+        assertEquals(listOf("src_under"), sourceService.listPublic(q = "_").map { it.id })
+        assertEquals(listOf("s_pct"), sunreiService.list(q = "%").data.map { it.id })
+        assertEquals(listOf("t_pct"), tagService.search("%").map { it.id })
+    }
+
+    @Test
+    fun `SearchService fallback thumbnail follows spot sortOrder instead of ULID order`() {
+        transaction {
+            exec("INSERT INTO source(id,type,name) VALUES ('src1','YOUTUBE','Chan')")
+            exec("INSERT INTO place(id,name,address,latitude,longitude) VALUES ('p1','Cafe','Seoul',37.56,126.98)")
+            exec("INSERT INTO sunrei(id,source_id,title,published_at) VALUES ('s1','src1','Ordered Series',now())")
+            exec(
+                """
+                INSERT INTO sunrei_spot(id,sunrei_id,place_id,title,source_link,sort_order) VALUES
+                ('sp_01_older','s1','p1','Second','https://www.youtube.com/watch?v=dQw4w9WgXcQ',1),
+                ('sp_02_newer','s1','p1','First','https://www.youtube.com/watch?v=M7lc1UVf-VE',0)
+                """.trimIndent()
+            )
+        }
+
+        val hit = searchService.search("Ordered Series", null, null).sunreis.single()
+        val thumbUrl = hit.images.firstOrNull()?.images?.firstOrNull()?.url
+        assertEquals("https://i.ytimg.com/vi/M7lc1UVf-VE/hqdefault.jpg", thumbUrl)
+    }
+
+    @Test
+    fun `public tags endpoint returns only tags attached to published spots`() = testApplication {
+        transaction {
+            exec("INSERT INTO source(id,type,name) VALUES ('src1','YOUTUBE','Chan')")
+            exec("INSERT INTO place(id,name,address,latitude,longitude) VALUES ('p1','Cafe','Seoul',37.56,126.98)")
+            exec(
+                """
+                INSERT INTO sunrei(id,source_id,title,published_at) VALUES
+                ('s_pub','src1','Published',now()),
+                ('s_draft','src1','Draft',NULL)
+                """.trimIndent()
+            )
+            exec(
+                """
+                INSERT INTO sunrei_spot(id,sunrei_id,place_id,title,sort_order) VALUES
+                ('sp_pub','s_pub','p1','Pub Spot',0),
+                ('sp_draft','s_draft','p1','Draft Spot',0)
+                """.trimIndent()
+            )
+            exec(
+                """
+                INSERT INTO tag(id,label_en,label_ko) VALUES
+                ('t_pub','Coffee','커피'),
+                ('t_draft','Draft Only','드래프트전용'),
+                ('t_unused','Unused','미사용')
+                """.trimIndent()
+            )
+            exec("INSERT INTO sunrei_spot_tag(sunrei_spot_id,tag_id) VALUES ('sp_pub','t_pub'),('sp_draft','t_draft')")
+        }
+
+        application {
+            install(ContentNegotiation) { json() }
+            routing {
+                tagRoutes(tagService)
+            }
+        }
+
+        val res = client.get("/tags")
+        assertEquals(HttpStatusCode.OK, res.status)
+        val body = res.bodyAsText()
+        assertTrue(body.contains("t_pub"), "Published tag must be exposed: $body")
+        assertTrue(!body.contains("t_draft"), "Draft-only tag must not be exposed: $body")
+        assertTrue(!body.contains("t_unused"), "Unused tag must not be exposed: $body")
     }
 }

@@ -90,7 +90,7 @@ PATCH에서 생략하면 유지하고, null·미지원 값은 400이다. PlaceIn
 SunreiSpot에 연결되는 bilingual 태그다.
 `label_en`, `label_ko`를 가지며 public 필터링은 spot 태그 기준으로 동작한다.
 어드민에서 없는 이름을 입력하면 두 label을 모두 그 이름으로 만들고, 영어 label은 나중에 고친다.
-Place의 태그는 그 Place에 있는 공개 spot의 태그를 모두 합친 것이다.
+Place의 태그는 그 Place에 있는 공개 spot의 태그를 모두 합친 것이며, 공개 태그 목록(`GET /api/tags`)도 공개된 spot에 하나 이상 붙은 태그만 돌려준다.
 
 ## 공개 지도 규칙
 

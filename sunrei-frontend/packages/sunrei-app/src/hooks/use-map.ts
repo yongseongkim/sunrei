@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { apiClient } from '@/lib/api-client';
 import { boundsKey, centerKey, qk } from '@/lib/query-keys';
 import { useFilterStore } from '@/stores/filter-store';
@@ -64,11 +65,15 @@ export function useNearbySources(bounds: Bounds | null, center: LatLng | null) {
   });
 }
 
+const retryUnlessNotFound = (failureCount: number, error: unknown) =>
+  !(isAxiosError(error) && error.response?.status === 404) && failureCount < 2;
+
 export function usePlaceDetail(id: string | null) {
   return useQuery({
     queryKey: qk.place(id ?? ''),
     queryFn: async () => (await apiClient.getPlace(id!)).data,
     enabled: !!id,
+    retry: retryUnlessNotFound,
   });
 }
 
@@ -77,6 +82,7 @@ export function useSunreiDetail(id: string | null) {
     queryKey: qk.sunrei(id ?? ''),
     queryFn: async () => (await apiClient.getSunrei(id!)).data,
     enabled: !!id,
+    retry: retryUnlessNotFound,
   });
 }
 
@@ -85,6 +91,7 @@ export function useSourceDetail(id: string | null) {
     queryKey: qk.source(id ?? ''),
     queryFn: async () => (await apiClient.getSource(id!)).data,
     enabled: !!id,
+    retry: retryUnlessNotFound,
   });
 }
 
