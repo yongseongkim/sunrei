@@ -91,6 +91,7 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 - Sunrei 미리보기(`ui-store`의 `videoPreview`)는 채널 화면에서 Sunrei를 고르거나 검색에서 영상을 고르면 열린다.
   그 Sunrei의 장소만 지도와 목록에 보여 준다.
 - 장소 상세(`activePlaceId`)는 핀이나 카드를 누르면 열리고, 미리보기보다 우선해서 보인다.
+  장소를 선택하면 목록을 다시 불러오지 않으면서(`mapCenter`·`pendingArea` 유지) 해당 핀을 유효 지도 영역(Focus Area) 중앙으로 최소 줌 15(이미 더 가까우면 현재 줌 유지)로 맞추고, 선택 핀에 강조 테두리와 이름 라벨을 표시한다.
 
 동작 규칙은 다음과 같다.
 
@@ -130,7 +131,7 @@ production 빌드에서만 활성화하며, 개발 서버와 admin에는 적용�
 코드 위치는 다음과 같다.
 
 - `src/domain/map.ts`: 지도 모드·오버레이 타입, 패널 우선순위(`resolveActivePanel`), 태그 흐림 판정, 거리 계산·포맷, Google Maps 링크 생성, 미리보기 spot 묶기가 있다.
-- `src/domain/layout.ts`: 3단계 뷰포트 배치 판정(`resolveLayoutMode`), 전역 시트 정렬(`resolveOverlayPlacement`), 유효 지도 영역 여백(`resolveMapFocusPadding`), 모바일·Fold 바텀시트 높이(`sheetSnapHeights`)와 수직 드래그·스냅 규칙이 있다.
+- `src/domain/layout.ts`: 3단계 뷰포트 배치 판정(`resolveLayoutMode`), 전역 시트 정렬(`resolveOverlayPlacement`), 유효 지도 영역 여백(`resolveMapFocusPadding`)과 카메라 보정(`offsetCenterForFocus`), 모바일·Fold 바텀시트 높이(`sheetSnapHeights`)와 수직 드래그·스냅 규칙이 있다.
 - `src/stores/`: `map-store`는 모드, 불러온 영역, 지도 인스턴스를, `ui-store`는 `layoutMode`, 패널, 단일 `overlay`(필터/로그인), 미리보기를, `filter-store`는 선택한 태그를 가진다.
 - `src/hooks/use-map.ts`: 지도와 상세 조회, 태그 필터 selector가 있다.
   deep link와 방문 기록 연결은 `use-deep-link.ts`, 기록·URL·뒤로가기 규칙은 `src/lib/navigation-history.ts`, Google Places와 Geocoding 호출(TanStack Query 캐시 포함)은 `use-google-places.ts`에 있다.

@@ -83,9 +83,11 @@ export function MapControls({ zoom = true }: { zoom?: boolean }) {
   const t = useTranslations('map');
   const map = useMapStore((s) => s.map);
   const panTo = useMapStore((s) => s.panTo);
+  const clearSuppressedIdle = useMapStore((s) => s.clearSuppressedIdle);
   const initialSeed = useMapStore((s) => s.initialSeed);
 
   const zoomBy = (d: number) => {
+    clearSuppressedIdle();
     if (map) map.setZoom((map.getZoom() ?? 12) + d);
   };
   const recenter = () => {
