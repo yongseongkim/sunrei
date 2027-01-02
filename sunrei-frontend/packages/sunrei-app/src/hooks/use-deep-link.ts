@@ -120,7 +120,11 @@ export function useDeepLinkSync() {
           pendingArea: state.pendingBounds,
           committedEmpty: state.empty,
           savedView: state.savedView,
-          commitNextIdle: !snapshot.sourceIds.length && !state.pendingBounds,
+          commitNextIdle:
+            !snapshot.sourceIds.length &&
+            !state.pendingBounds &&
+            !snapshot.placeId,
+          suppressNextIdle: false,
           restoredScopeKey: restoreViewport ? mapScopeKey(snapshot) : null,
         });
         useFilterStore.setState({ activeTagIds: [...snapshot.tagIds] });

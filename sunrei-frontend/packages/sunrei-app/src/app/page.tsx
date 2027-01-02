@@ -206,6 +206,7 @@ export default function AppShell() {
             previewSource={
               videoPreview ? previewData?.sunrei.source : undefined
             }
+            selectedDetail={selectedDetail ?? null}
           />
         </div>
 

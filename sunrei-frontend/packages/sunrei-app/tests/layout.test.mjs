@@ -31,6 +31,7 @@ const {
   resolveLayoutMode,
   resolveOverlayPlacement,
   resolveMapFocusPadding,
+  offsetCenterForFocus,
   sheetSnapHeights,
   resolveSheetSnapAfterDrag,
   nextSheetSnap,
@@ -80,6 +81,45 @@ test('resolveMapFocusPadding reserves right-hand Focus Area on fold and bottom s
   const mobilePeekPad = resolveMapFocusPadding({ layoutMode: 'mobile', sheetHeightPx: 64 });
   const mobileHalfPad = resolveMapFocusPadding({ layoutMode: 'mobile', sheetHeightPx: 251 });
   assert.ok(mobileHalfPad.bottom > mobilePeekPad.bottom);
+});
+
+test('offsetCenterForFocus shifts the camera center so the target renders inside the Focus Area', () => {
+  const seoul = { lat: 37.5446, lng: 127.056 };
+  const zoom = 15;
+  const worldSize = 256 * 2 ** zoom;
+  const toWorld = (p) => {
+    const sinLat = Math.sin((p.lat * Math.PI) / 180);
+    return {
+      x: ((p.lng + 180) / 360) * worldSize,
+      y: (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldSize,
+    };
+  };
+
+  // Desktop symmetric padding keeps the target at the exact center.
+  const desktopCenter = offsetCenterForFocus(seoul, zoom, resolveMapFocusPadding({ layoutMode: 'desktop' }));
+  assert.deepEqual(desktopCenter, seoul);
+
+  // Fold reserves 356px on the left and 56px on the right -> camera shifts west by 150px so the pin appears right of center.
+  const foldPad = resolveMapFocusPadding({ layoutMode: 'fold' });
+  const foldCenter = offsetCenterForFocus(seoul, zoom, foldPad);
+  assert.ok(foldCenter.lng < seoul.lng);
+  const foldDeltaX = toWorld(seoul).x - toWorld(foldCenter).x;
+  const foldDeltaY = toWorld(seoul).y - toWorld(foldCenter).y;
+  assert.ok(Math.abs(foldDeltaX - (foldPad.left - foldPad.right) / 2) < 0.01);
+  assert.ok(Math.abs(foldDeltaY - (foldPad.top - foldPad.bottom) / 2) < 0.01);
+
+  // Mobile reserves space at the bottom for the sheet -> camera shifts south so the pin appears above the sheet.
+  const mobilePad = resolveMapFocusPadding({ layoutMode: 'mobile', sheetHeightPx: 320 });
+  const mobileCenter = offsetCenterForFocus(seoul, zoom, mobilePad);
+  assert.ok(Math.abs(mobileCenter.lng - seoul.lng) < 1e-9);
+  assert.ok(mobileCenter.lat < seoul.lat);
+  const mobileDeltaY = toWorld(seoul).y - toWorld(mobileCenter).y;
+  assert.ok(Math.abs(mobileDeltaY - (mobilePad.top - mobilePad.bottom) / 2) < 0.01);
+
+  // Antimeridian crossing stays normalized within [-180, 180].
+  const nearDateLine = offsetCenterForFocus({ lat: 35.0, lng: -179.99 }, 10, foldPad);
+  assert.ok(nearDateLine.lng >= -180 && nearDateLine.lng <= 180);
+  assert.ok(nearDateLine.lng > 170);
 });
 
 test('sheetSnapHeights computes ordered peek, half, and full heights for mobile and fold left-docked sheet', () => {

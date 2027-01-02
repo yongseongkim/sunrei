@@ -17,6 +17,7 @@ import { useMapStore } from '@/stores/map-store';
 import { useUiStore } from '@/stores/ui-store';
 import { useTagFilter, type Bounds } from '@/hooks/use-map';
 import type {
+  GetPlaceResult,
   PlaceCardDTO,
   SunreiSpotDTO,
   SourceDTO,
@@ -32,6 +33,7 @@ function toBounds(b: google.maps.LatLngBounds | null): Bounds | null {
 
 type Marker = {
   id: string;
+  name: string;
   lat: number;
   lng: number;
   visual: MarkerVisual;
@@ -40,6 +42,7 @@ type Marker = {
   dim: boolean;
 };
 type PinState = {
+  name: string;
   visual: MarkerVisual;
   category: PlaceCategory;
   label: string;
@@ -61,11 +64,16 @@ function makePinOverlay(
   const container = document.createElement('button');
   container.type = 'button';
   container.style.cssText =
-    'position:absolute;transform:translate(-50%,-50%);cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0';
+    'position:absolute;transform:translate(-50%,-50%);cursor:pointer;width:44px;height:44px;display:grid;place-items:center;border:0;background:transparent;padding:0;overflow:visible';
   const dot = document.createElement('span');
   dot.style.cssText =
-    'border-radius:50%;border:2px solid white;box-shadow:0 2px 6px #0005;display:flex;align-items:center;justify-content:center;overflow:hidden;color:white;font-weight:800';
+    'border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;color:white;font-weight:800;transition:width 150ms ease,height 150ms ease,transform 150ms ease,box-shadow 150ms ease,border-color 150ms ease';
+  const caption = document.createElement('span');
+  caption.setAttribute('aria-hidden', 'true');
+  caption.style.cssText =
+    'position:absolute;top:calc(100% + 2px);left:50%;transform:translateX(-50%);pointer-events:none;white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis;padding:3px 9px;border-radius:9999px;background:var(--card);color:var(--foreground);border:1.5px solid var(--pin-selected);box-shadow:0 3px 10px rgba(26,24,22,0.22);font-size:11.5px;font-weight:800;line-height:1.25';
   container.appendChild(dot);
+  container.appendChild(caption);
   container.addEventListener('click', onClick);
   let visualKey = '';
   let generation = 0;
@@ -84,11 +92,19 @@ function makePinOverlay(
     dot.replaceChildren(svg);
   };
   const applyState = (state: PinState) => {
-    dot.style.width = dot.style.height = state.active ? '38px' : '32px';
+    dot.style.width = dot.style.height = state.active ? '42px' : '32px';
     dot.style.background = state.active ? 'var(--pin-selected)' : 'var(--pin)';
+    dot.style.border = state.active
+      ? '3px solid var(--pin-selected)'
+      : '2px solid #ffffff';
+    dot.style.boxShadow = state.active
+      ? '0 0 0 2px #ffffff, 0 0 0 6px rgba(100, 149, 237, 0.35), 0 6px 16px rgba(26, 24, 22, 0.34)'
+      : '0 2px 6px rgba(26, 24, 22, 0.32)';
     dot.style.transform = state.active ? 'translateY(-4px)' : '';
-    container.style.opacity = state.dim ? '0.4' : '1';
-    container.style.zIndex = state.active ? '5' : '2';
+    caption.textContent = state.name;
+    caption.style.display = state.active ? 'block' : 'none';
+    container.style.opacity = state.active ? '1' : state.dim ? '0.4' : '1';
+    container.style.zIndex = state.active ? '20' : '2';
     container.setAttribute('aria-label', state.label);
     container.setAttribute('aria-pressed', String(state.active));
     const next = JSON.stringify([state.visual, state.category]);
@@ -145,15 +161,18 @@ function GoogleMapInner({
   cards,
   previewSpots,
   previewSource,
+  selectedDetail,
 }: {
   cards: PlaceCardDTO[];
   previewSpots: SunreiSpotDTO[] | null;
   previewSource?: SourceDTO;
+  selectedDetail?: GetPlaceResult | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const setMap = useMapStore((s) => s.setMap);
   const mapInstance = useMapStore((s) => s.map);
   const onIdle = useMapStore((s) => s.onIdle);
+  const focusPoint = useMapStore((s) => s.focusPoint);
   const fitToPoints = useMapStore((s) => s.fitToPoints);
   const initialSeed = useMapStore((s) => s.initialSeed);
   const zoom = useMapStore((s) => s.zoom);
@@ -168,10 +187,12 @@ function GoogleMapInner({
   const t = useTranslations('map');
   const markersRef = useRef<Record<string, PinHandle>>({});
   const fittedKeyRef = useRef<string | null>(null);
+  const focusedPlaceIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!ref.current || window.google?.maps == null) return;
-    const map = new google.maps.Map(ref.current, {
+    const mapElement = ref.current;
+    if (!mapElement || window.google?.maps == null) return;
+    const map = new google.maps.Map(mapElement, {
       center: useMapStore.getState().mapCenter ?? initialSeed,
       zoom: useMapStore.getState().zoom ?? zoom,
       disableDefaultUI: true,
@@ -181,21 +202,26 @@ function GoogleMapInner({
     setMap(map);
     const listener = map.addListener('idle', () => {
       const currentZoom = map.getZoom();
-      if (currentZoom != null) useMapStore.getState().setZoom(currentZoom);
       const bounds = toBounds(map.getBounds() ?? null);
       const center = map.getCenter();
-      if (bounds && center) onIdle(bounds, center.toJSON());
+      if (bounds && center) {
+        onIdle(bounds, center.toJSON(), currentZoom ?? undefined);
+      }
     });
-    // 모바일(<720px)에서 지도를 직접 드래그하기 시작하면 유동 상단 바를 위로 접어 지도 영역을 넓힌다.
+    // 사용자가 지도를 직접 조작하기 시작하면 자동 포커스의 idle 억제를 풀고, 모바일에서는 상단 바를 접는다.
     const dragListener = map.addListener('dragstart', () => {
+      useMapStore.getState().clearSuppressedIdle();
       const ui = useUiStore.getState();
       if (ui.layoutMode === 'mobile' && !ui.topBarCollapsed) {
         ui.setTopBarCollapsed(true);
       }
     });
+    const onWheel = () => useMapStore.getState().clearSuppressedIdle();
+    mapElement.addEventListener('wheel', onWheel, { passive: true });
     return () => {
       listener.remove();
       dragListener.remove();
+      mapElement.removeEventListener('wheel', onWheel);
       Object.values(markersRef.current).forEach((pin) => pin.remove());
       markersRef.current = {};
       setMap(null);
@@ -225,8 +251,26 @@ function GoogleMapInner({
                 mode !== 'source' || selectedSourceIds.includes(source.id),
             ),
         }));
+    // 직접 링크나 검색 진입처럼 현재 영역 목록에 아직 없는 선택 장소도 핀으로 표시한다.
+    if (
+      activePlaceId &&
+      selectedDetail?.place.id === activePlaceId &&
+      !entries.some((entry) => entry.place.id === activePlaceId)
+    ) {
+      entries.push({
+        place: selectedDetail.place,
+        spotCount: selectedDetail.spots.length,
+        sources: selectedDetail.mentions
+          .map((mention) => mention.source)
+          .filter(
+            (source) =>
+              mode !== 'source' || selectedSourceIds.includes(source.id),
+          ),
+      });
+    }
     return entries.map(({ place, sources, spotCount }) => ({
       id: place.id,
+      name: place.name,
       lat: place.latitude,
       lng: place.longitude,
       category: place.category ?? 'OTHER',
@@ -245,6 +289,8 @@ function GoogleMapInner({
     cards,
     previewSpots,
     previewSource,
+    activePlaceId,
+    selectedDetail,
     mode,
     selectedSourceIds,
     markerMode,
@@ -260,6 +306,7 @@ function GoogleMapInner({
     for (const m of markers) {
       seen.add(m.id);
       const state = {
+        name: m.name,
         visual: m.visual,
         category: m.category,
         label: m.label,
@@ -303,6 +350,8 @@ function GoogleMapInner({
           : null;
       return;
     }
+    // 장소 상세가 함께 열려 있으면 개별 핀 포커스가 카메라를 잡도록 전체 fit을 미룬다.
+    if (activePlaceId) return;
     const currentFocusPadding = () => {
       const ui = useUiStore.getState();
       const vh = typeof window === 'undefined' ? 660 : window.innerHeight;
@@ -344,7 +393,42 @@ function GoogleMapInner({
     fitToPoints,
     restoredScopeKey,
     videoPreview,
+    activePlaceId,
   ]);
+
+  // 장소를 선택하면 목록을 다시 불러오지 않으면서 해당 핀을 유효 지도 영역(Focus Area) 중앙으로 맞춘다.
+  useEffect(() => {
+    if (!activePlaceId) {
+      focusedPlaceIdRef.current = null;
+      return;
+    }
+    if (!mapInstance || focusedPlaceIdRef.current === activePlaceId) return;
+    const target =
+      markers.find((m) => m.id === activePlaceId) ??
+      (selectedDetail?.place.id === activePlaceId
+        ? {
+            lat: selectedDetail.place.latitude,
+            lng: selectedDetail.place.longitude,
+          }
+        : null);
+    if (!target) return;
+    focusedPlaceIdRef.current = activePlaceId;
+    const ui = useUiStore.getState();
+    const vh = typeof window === 'undefined' ? 660 : window.innerHeight;
+    const sheetHeightPx = sheetSnapHeights(vh, true, ui.layoutMode)[
+      ui.mobileSnap
+    ];
+    focusPoint(
+      { lat: target.lat, lng: target.lng },
+      {
+        minZoom: 15,
+        padding: resolveMapFocusPadding({
+          layoutMode: ui.layoutMode,
+          sheetHeightPx,
+        }),
+      },
+    );
+  }, [mapInstance, activePlaceId, markers, selectedDetail, focusPoint]);
 
   return <div ref={ref} className="absolute inset-0" />;
 }
@@ -353,10 +437,12 @@ export function MapView({
   cards,
   previewSpots = null,
   previewSource,
+  selectedDetail = null,
 }: {
   cards: PlaceCardDTO[];
   previewSpots?: SunreiSpotDTO[] | null;
   previewSource?: SourceDTO;
+  selectedDetail?: GetPlaceResult | null;
 }) {
   const t = useTranslations('map');
   const render = (status: Status) =>
@@ -380,6 +466,7 @@ export function MapView({
         cards={cards}
         previewSpots={previewSpots}
         previewSource={previewSource}
+        selectedDetail={selectedDetail}
       />
     </Wrapper>
   );

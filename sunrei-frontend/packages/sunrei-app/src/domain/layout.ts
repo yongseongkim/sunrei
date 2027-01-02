@@ -1,4 +1,4 @@
-import type { Snap } from '@/domain/map';
+import type { LatLng, Snap } from '@/domain/map';
 
 /**
  * 뷰포트 폭에 따른 3단계 배치 모드다.
@@ -79,6 +79,36 @@ export function resolveMapFocusPadding(input: {
     bottom: clamp(Math.round(sheetHeight + 28), 92, 300),
     left: 44,
   };
+}
+
+const MAX_MERCATOR_LAT = 85.05112878;
+
+/**
+ * 대상 좌표가 padding으로 정한 Focus Area 중앙에 놓이도록 Web Mercator 기준으로 지도 중심 좌표를 보정한다.
+ * 좌측 시트(Fold)나 하단 시트(모바일)가 덮는 폭만큼 카메라 중심을 반대 방향으로 옮긴다.
+ */
+export function offsetCenterForFocus(
+  point: LatLng,
+  zoom: number,
+  padding: MapFocusPadding,
+): LatLng {
+  const offsetX = (padding.left - padding.right) / 2;
+  const offsetY = (padding.top - padding.bottom) / 2;
+  if (offsetX === 0 && offsetY === 0) return point;
+
+  const worldSize = 256 * 2 ** zoom;
+  const clampedLat = clamp(point.lat, -MAX_MERCATOR_LAT, MAX_MERCATOR_LAT);
+  const sinLat = Math.sin((clampedLat * Math.PI) / 180);
+  const x = ((point.lng + 180) / 360) * worldSize - offsetX;
+  const y =
+    (0.5 - Math.log((1 + sinLat) / (1 - sinLat)) / (4 * Math.PI)) * worldSize -
+    offsetY;
+
+  const rawLng = (x / worldSize) * 360 - 180;
+  const lng = ((((rawLng + 180) % 360) + 360) % 360) - 180;
+  const n = Math.PI - (2 * Math.PI * clamp(y, 0, worldSize)) / worldSize;
+  const lat = (180 / Math.PI) * Math.atan(Math.sinh(n));
+  return { lat, lng };
 }
 
 /**
