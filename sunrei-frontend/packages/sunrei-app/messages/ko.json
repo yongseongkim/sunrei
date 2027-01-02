@@ -1,4 +1,8 @@
 {
+  "meta": {
+    "title": "Sunrei — 성지순례 지도",
+    "description": "YouTube·Instagram·영화·드라마·애니메이션 속 장소를 지도에서 탐색하세요."
+  },
   "nav": {
     "nearby": "주변",
     "search": "검색",
@@ -48,7 +52,9 @@
     "series": "시리즈",
     "allSeries": "{name} · 모든 시리즈",
     "seriesPlacesSub": "이 시리즈가 다룬 장소",
-    "empty": "아직 공개된 장소가 없어요"
+    "empty": "아직 공개된 장소가 없어요",
+    "notFound": "채널을 찾을 수 없어요.",
+    "loadFailed": "채널을 불러오지 못했어요. 다시 시도해 주세요."
   },
   "detail": {
     "mentions": "언급",
@@ -77,6 +83,8 @@
     "loadingPlace": "장소를 불러오는 중…",
     "placeNotFound": "장소를 찾을 수 없어요.",
     "placeLoadFailed": "장소를 불러오지 못했어요. 다시 시도해 주세요.",
+    "seriesNotFound": "시리즈를 찾을 수 없어요.",
+    "seriesLoadFailed": "시리즈를 불러오지 못했어요. 다시 시도해 주세요.",
     "retry": "다시 시도",
     "showDetail": "상세"
   },

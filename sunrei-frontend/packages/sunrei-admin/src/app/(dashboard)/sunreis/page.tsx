@@ -197,13 +197,14 @@ function SunreiRow({
   const timestamp = showUpdated ? sunrei.updatedAt : sunrei.createdAt;
   const date = timestamp ? new Date(timestamp) : null;
   const validDate = date && !Number.isNaN(date.getTime());
+  const spotCount = sunrei.spots?.length || 0;
   return (
     <div data-sunrei-id={sunrei.id} className="flex items-center gap-3 px-4 py-3">
       <SunreiThumbnail sunrei={sunrei} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">{sunrei.title}</p>
         <p className="mt-0.5 truncate text-[12.5px] text-muted-foreground">
-          {sunrei.source?.name ?? '—'} · {sunrei.spots?.length || 0} spots
+          {sunrei.source?.name ?? '—'} · {spotCount} {spotCount === 1 ? 'spot' : 'spots'}
         </p>
         {validDate && (
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -222,6 +223,7 @@ function SunreiRow({
         onClick={onTogglePublish}
         disabled={toggling}
         title={published ? 'Unpublish' : 'Publish'}
+        aria-label={published ? `Unpublish ${sunrei.title}` : `Publish ${sunrei.title}`}
       >
         {published ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </Button>
@@ -234,6 +236,8 @@ function SunreiRow({
         size="sm"
         className="h-8 w-8 p-0 text-destructive hover:text-destructive"
         onClick={onDelete}
+        title="Delete"
+        aria-label={`Delete ${sunrei.title}`}
       >
         <Trash2 className="h-4 w-4" />
       </Button>

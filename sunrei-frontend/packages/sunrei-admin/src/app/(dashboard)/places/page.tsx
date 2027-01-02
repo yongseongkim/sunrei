@@ -82,7 +82,7 @@ function PlaceRow({ place, onEdit }: { place: PlaceListItemDTO; onEdit: () => vo
         </p>
       </div>
       <Badge variant="secondary">{place.sourceCount} src</Badge>
-      <Badge variant="secondary">{place.spotCount} spots</Badge>
+      <Badge variant="secondary">{place.spotCount} {place.spotCount === 1 ? 'spot' : 'spots'}</Badge>
       {/* 폐업은 장소 단위라 이 장소를 가리키는 모든 spot에 함께 보인다. */}
       <Button
         variant="outline"

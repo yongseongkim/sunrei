@@ -63,6 +63,7 @@ function browser(href = 'https://sunrei.test/', state = { __NA: true, __PRIVATE_
     },
     back() { go(-1); },
     forward() { go(1); },
+    go(delta) { go(delta); },
   };
   return result;
 }
@@ -443,4 +444,78 @@ test('deep links lift mobileSnap from peek to half for panels while preserving n
   });
   assert.equal(reloaded.mobileSnap, 'peek');
   c2.dispose();
+});
+
+test('Place Detail in-app Back leaves the place in one click even after selecting spots or reloading', async () => {
+  const h = harness();
+  h.update({ placeId: 'p1' }); await tick();
+  h.update({ spotId: 's1', streetViewOpen: true }); await tick();
+  h.update({ streetViewOpen: false }); await tick();
+  h.update({ spotId: 's2', streetViewOpen: true }); await tick();
+  assert.equal(h.win.history.length, 4);
+
+  // Place Detail's Back button returns directly to the parent list in one click.
+  h.controller.back(() => assert.fail('must return to parent history entry'), { leavePlace: true });
+  await tick();
+  assert.equal(h.current.placeId, null);
+  assert.equal(h.current.spotId, null);
+  assert.equal(new URL(h.win.location.href).search, '');
+
+  // Same guarantee holds after a page reload while inside a spot selection.
+  h.win.history.go(3); await tick();
+  assert.equal(h.current.spotId, 's2');
+  const savedHref = h.win.location.href;
+  const savedState = h.win.history.state;
+  const winEntries = copy(h.win.entries);
+  h.controller.dispose();
+
+  const reloadedWin = browser(savedHref, savedState);
+  reloadedWin.entries.splice(0, reloadedWin.entries.length, ...winEntries);
+  let reloadIndex = 3;
+  let current = copy(savedState.sunreiNavigation.snapshot);
+  const c = createNavigationHistory({
+    browser: {
+      ...reloadedWin,
+      history: {
+        ...reloadedWin.history,
+        get state() { return copy(reloadedWin.entries[reloadIndex].state); },
+        replaceState(data, _, url) {
+          reloadedWin.location.href = new URL(url, reloadedWin.location.href).href;
+          reloadedWin.entries[reloadIndex] = { href: reloadedWin.location.href, state: copy(data) };
+        },
+        go(delta) {
+          queueMicrotask(() => {
+            reloadIndex += delta;
+            const target = reloadedWin.entries[reloadIndex];
+            reloadedWin.location.href = target.href;
+            reloadedWin.pop(target.state);
+          });
+        },
+      },
+    },
+    read: () => copy(current),
+    restore(snapshot) { current = copy(snapshot); },
+  });
+  c.back(() => assert.fail('must use persisted placeParentIndex after reload'), { leavePlace: true });
+  await tick();
+  assert.equal(current.placeId, null);
+  c.dispose();
+});
+
+test('Direct-entry Place Detail in-app Back closes the place in one click after spot selection without a back loop', async () => {
+  const h = harness('https://sunrei.test/?place=p1');
+  h.update({ spotId: 's1', streetViewOpen: true }); await tick();
+  assert.equal(h.win.history.length, 2);
+
+  h.controller.back(() => h.update({ placeId: null, spotId: null, streetViewOpen: false }), { leavePlace: true });
+  await tick();
+  await tick();
+  assert.equal(h.current.placeId, null);
+  assert.equal(h.current.spotId, null);
+  assert.equal(new URL(h.win.location.href).search, '');
+
+  // Pressing browser Back from the replaced root entry leaves Sunrei cleanly instead of re-opening p1.
+  h.win.history.back(); await tick();
+  assert.equal(h.win.exits, 1);
+  h.controller.dispose();
 });
