@@ -10,6 +10,15 @@ import org.jetbrains.exposed.sql.QueryParameter
 // Exposed가 PostGIS 함수를 지원하지 않아 SQL을 직접 만든다.
 // 좌표는 SQL 문자열에 이어 붙이지 않고 QueryParameter로 바인딩하며, SRID는 4326으로 고정한다.
 
+/** PostgreSQL 기본 LIKE 이스케이프(`\`) 기준으로 사용자 검색어의 와일드카드 문자를 이스케이프한다. */
+internal fun likeContainsPattern(raw: String): String {
+    val escaped = raw.lowercase()
+        .replace("\\", "\\\\")
+        .replace("%", "\\%")
+        .replace("_", "\\_")
+    return "%$escaped%"
+}
+
 private fun p(d: Double) = QueryParameter(d, DoubleColumnType())
 
 class StMakeEnvelope(

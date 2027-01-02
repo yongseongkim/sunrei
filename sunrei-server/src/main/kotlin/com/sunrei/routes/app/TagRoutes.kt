@@ -10,7 +10,7 @@ import io.ktor.server.routing.route
 fun Route.tagRoutes(tagService: TagService) {
     route("/tags") {
         get {
-            call.respond(tagService.listAll().map { it.toDTO() })
+            call.respond(tagService.listPublished().map { it.toDTO() })
         }
     }
 }

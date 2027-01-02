@@ -15,8 +15,7 @@ fun Route.sunreiRoutes(sunreiService: SunreiService) {
             val id = call.parameters["id"]
                 ?: return@get call.respond(HttpStatusCode.BadRequest, mapOf("error" to "Missing id"))
 
-            val centerLat = call.request.queryParameters["centerLat"]?.toDoubleOrNull()
-            val centerLng = call.request.queryParameters["centerLng"]?.toDoubleOrNull()
+            val (centerLat, centerLng) = call.request.queryParameters.optionalCenter()
 
             val sunrei = sunreiService.getPublishedWithSpots(id, centerLat, centerLng)
             if (sunrei == null) {

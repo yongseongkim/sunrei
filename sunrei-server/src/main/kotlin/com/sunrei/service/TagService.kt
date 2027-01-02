@@ -1,5 +1,6 @@
 package com.sunrei.service
 
+import com.sunrei.database.Sources
 import com.sunrei.database.SunreiSpots
 import com.sunrei.database.SunreiSpotTags
 import com.sunrei.database.Sunreis
@@ -59,8 +60,22 @@ class TagService(
         }
     }
 
-    fun listAll(): List<Tag> = transaction {
-        Tags.selectAll().orderBy(Tags.labelKo to SortOrder.ASC).map { it.toTag() }
+    /** 공개된 Sunrei의 살아 있는 spot에 하나 이상 붙은 태그만 공개 앱에 돌려준다. */
+    fun listPublished(): List<Tag> = transaction {
+        val publishedTagIds = (SunreiSpotTags innerJoin SunreiSpots innerJoin Sunreis innerJoin Sources)
+            .slice(SunreiSpotTags.tagId)
+            .select {
+                (SunreiSpots.deletedAt.isNull()) and
+                    (Sunreis.deletedAt.isNull()) and
+                    (Sunreis.publishedAt.isNotNull()) and
+                    (Sources.deletedAt.isNull())
+            }
+            .map { it[SunreiSpotTags.tagId] }
+            .distinct()
+        if (publishedTagIds.isEmpty()) return@transaction emptyList()
+        Tags.select { Tags.id inList publishedTagIds }
+            .orderBy(Tags.labelKo to SortOrder.ASC)
+            .map { it.toTag() }
     }
 
     fun getById(id: String): Tag? = transaction {
@@ -69,7 +84,7 @@ class TagService(
 
     fun search(q: String): List<Tag> = transaction {
         if (q.isBlank()) return@transaction emptyList()
-        val term = "%${q.lowercase()}%"
+        val term = likeContainsPattern(q)
         Tags.select {
             (Tags.labelEn.lowerCase() like term) or (Tags.labelKo.lowerCase() like term)
         }.orderBy(Tags.labelKo to SortOrder.ASC).map { it.toTag() }

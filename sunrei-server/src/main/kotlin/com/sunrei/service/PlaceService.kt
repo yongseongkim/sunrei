@@ -42,7 +42,7 @@ class PlaceService(
             var query = Places.select { Places.deletedAt.isNull() }
 
             if (!q.isNullOrBlank()) {
-                val term = "%${q.lowercase()}%"
+                val term = likeContainsPattern(q)
                 query = query.andWhere {
                     (Places.name.lowerCase() like term) or (Places.address.lowerCase() like term)
                 }
@@ -161,7 +161,12 @@ class PlaceService(
         limit: Int = 200
     ): List<Pair<Place, Double?>> = transaction {
         val cLat = centerLat ?: (swLat + neLat) / 2.0
-        val cLng = centerLng ?: (swLng + neLng) / 2.0
+        val cLng = centerLng ?: if (swLng <= neLng) {
+            (swLng + neLng) / 2.0
+        } else {
+            val mid = swLng + ((180.0 - swLng) + (neLng + 180.0)) / 2.0
+            if (mid > 180.0) mid - 360.0 else mid
+        }
 
         val publishedPlaceIds = (SunreiSpots innerJoin Sunreis innerJoin Sources)
             .slice(SunreiSpots.placeId)
@@ -175,14 +180,20 @@ class PlaceService(
             .distinct()
         if (publishedPlaceIds.isEmpty()) return@transaction emptyList()
 
-        val envelope = StMakeEnvelope(minLng = swLng, minLat = swLat, maxLng = neLng, maxLat = neLat)
+        // 날짜변경선(180°)을 걸친 뷰포트(swLng > neLng)는 동·서 두 영역으로 나누어 조회한다.
+        val withinBounds = if (swLng <= neLng) {
+            stWithin(Places.geom, StMakeEnvelope(minLng = swLng, minLat = swLat, maxLng = neLng, maxLat = neLat))
+        } else {
+            stWithin(Places.geom, StMakeEnvelope(minLng = swLng, minLat = swLat, maxLng = 180.0, maxLat = neLat)) or
+                stWithin(Places.geom, StMakeEnvelope(minLng = -180.0, minLat = swLat, maxLng = neLng, maxLat = neLat))
+        }
         val dist = StDistanceMeters(Places.geom, cLng, cLat).alias("dist")
 
         Places.slice(Places.columns + dist)
             .select {
                 (Places.deletedAt.isNull()) and
                     (Places.id inList publishedPlaceIds) and
-                    stWithin(Places.geom, envelope)
+                    withinBounds
             }
             .orderBy(dist to SortOrder.ASC)
             .limit(limit)

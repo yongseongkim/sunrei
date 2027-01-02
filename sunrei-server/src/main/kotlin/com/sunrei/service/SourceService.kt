@@ -43,7 +43,7 @@ class SourceService(
             var query = Sources.select { Sources.deletedAt.isNull() }
 
             if (!q.isNullOrBlank()) {
-                val term = "%${q.lowercase()}%"
+                val term = likeContainsPattern(q)
                 query = query.andWhere {
                     (Sources.name.lowerCase() like term) or
                         (Sources.nameEn.lowerCase() like term) or
@@ -161,7 +161,7 @@ class SourceService(
             (Sources.id inList publishedSourceIds) and (Sources.deletedAt.isNull())
         }
         if (!q.isNullOrBlank()) {
-            val term = "%${q.lowercase()}%"
+            val term = likeContainsPattern(q)
             query = query.andWhere {
                 (Sources.name.lowerCase() like term) or
                     (Sources.nameEn.lowerCase() like term) or
